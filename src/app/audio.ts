@@ -1,4 +1,4 @@
-import { assetUrl, type Manifest } from "./assets";
+import { fetchAsset, type Manifest } from "./assets";
 import type { Settings } from "./storage";
 
 export type Track = "title" | "game";
@@ -45,13 +45,15 @@ export class Audio {
     // the gameplay loop fades out over its last ~0.15 s: loop just before that
     this.loopEnd.game = manifest.music_game.duration - 0.2;
     this.loopEnd.title = manifest.music_title.duration;
-    await Promise.all(
+    // each track on its own: one that still fails after retries stays silent
+    const loads = await Promise.allSettled(
       (["title", "game"] as const).map(async (t) => {
         const file = t === "game" ? "music_game.ogg" : "music_title.ogg";
-        const buf = await fetch(assetUrl(file)).then((r) => r.arrayBuffer());
+        const buf = await fetchAsset(file, (r) => r.arrayBuffer());
         this.tracks[t] = await ctx.decodeAudioData(buf);
       }),
     );
+    for (const l of loads) if (l.status === "rejected") console.error("music track failed to load", l.reason);
     if (this.wanted) this.startTrack(this.wanted);
   }
 

@@ -75,13 +75,17 @@ export class App {
 
   async start(): Promise<void> {
     this.layout();
+    window.addEventListener("resize", () => this.layout());
     this.screen(`<h2>Loading…</h2>`);
     let assets;
     try {
       assets = await loadAssets();
     } catch (err) {
       console.error(err);
-      this.screen(`<h2>Couldn't load the game files</h2><p class="muted">${esc(String(err))}</p>`);
+      this.screen(
+        `<h2>Couldn't load the game files</h2><p class="muted">${esc(String(err))}</p>
+         <button data-act="reload">Try again</button>`,
+      );
       return;
     }
     try {
@@ -100,7 +104,6 @@ export class App {
     window.addEventListener("pointerdown", unlock, true);
     window.addEventListener("keydown", unlock, true);
 
-    window.addEventListener("resize", () => this.layout());
     window.addEventListener("keydown", (e) => this.onKey(e));
     window.addEventListener("blur", () => this.autoPause());
     document.addEventListener("visibilitychange", () => {
@@ -591,6 +594,9 @@ export class App {
         return this.showTitle();
       case "exit":
         this.platform.quit();
+        return;
+      case "reload":
+        location.reload();
         return;
     }
   }
