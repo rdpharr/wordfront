@@ -23,7 +23,6 @@ export interface RunRecord {
   score: number;
   wave: number;
   accuracy: number;
-  wpm: number;
   longestStreak: number;
 }
 
@@ -39,7 +38,7 @@ export interface SaveData {
 }
 
 /** The measures the history charts track; higher is better for each. */
-export const RECORD_KEYS = ["score", "accuracy", "wpm", "longestStreak"] as const;
+export const RECORD_KEYS = ["score", "accuracy", "longestStreak"] as const;
 export type RecordKey = (typeof RECORD_KEYS)[number];
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -61,7 +60,6 @@ interface LegacyScore {
   score: number;
   wave: number;
   accuracy: number;
-  wpm: number;
   longestStreak: number;
   date: string;
 }
@@ -75,7 +73,6 @@ function cleanRun(r: Partial<RunRecord>): RunRecord | null {
     score: num(r.score),
     wave: num(r.wave),
     accuracy: num(r.accuracy),
-    wpm: num(r.wpm),
     longestStreak: num(r.longestStreak),
   };
 }
@@ -176,7 +173,6 @@ export function runsFromLogEnds(text: string): RunRecord[] {
         score: num(d.score),
         wave: num(d.wave),
         accuracy: num(d.accuracy),
-        wpm: Math.round(num(d.wpm) * 10) / 10,
         longestStreak: num(d.longest_streak),
       });
       if (run && run.score > 0) runs.push(run);
@@ -228,7 +224,7 @@ export function addRun(history: readonly RunRecord[], run: RunRecord): RunRecord
 
 /** Best value of each measure so far (0 with no runs). */
 export function bests(history: readonly RunRecord[]): Record<RecordKey, number> {
-  const b = { score: 0, accuracy: 0, wpm: 0, longestStreak: 0 };
+  const b = { score: 0, accuracy: 0, longestStreak: 0 };
   for (const r of history) for (const k of RECORD_KEYS) b[k] = Math.max(b[k], r[k]);
   return b;
 }

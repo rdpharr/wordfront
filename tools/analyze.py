@@ -43,7 +43,7 @@ def build(con: duckdb.DuckDBPyConnection, logs: Path, config: str | None) -> Non
         create or replace table runs as
         select s.run_id, s.config_hash, s.build, s.seed,
                try_cast(s.started_at as timestamp) as started_at,
-               e.reason, e.score, e.wave, e.accuracy, e.wpm, e.longest_streak,
+               e.reason, e.score, e.wave, e.accuracy, e.longest_streak,
                cast(e.correct as bigint) as correct, cast(e.errors as bigint) as errors,
                e.airstrikes_left, e.t / 1000.0 as seconds
         from ev_all s join ev_all e on s.run_id = e.run_id
@@ -109,7 +109,7 @@ def report(con: duckdb.DuckDBPyConnection) -> None:
         """
         select config_hash, count(*) as runs, round(median(wave), 1) as median_wave,
                round(median(score)) as median_score, round(avg(accuracy) * 100, 1) as accuracy_pct,
-               round(avg(wpm), 1) as wpm, min(started_at) as first_run, max(started_at) as last_run
+               min(started_at) as first_run, max(started_at) as last_run
         from runs group by all order by last_run desc
         """,
         "Compare a tuning change by its config hash against the runs before it.",

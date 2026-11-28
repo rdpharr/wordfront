@@ -61,7 +61,7 @@ describe("reset history", () => {
     const d = parseSave(
       JSON.stringify({
         settings: { muted: true },
-        history: [{ at: "2026-11-25T10:00:00.000Z", score: 10, wave: 2, accuracy: 0.9, wpm: 20, longestStreak: 5 }],
+        history: [{ at: "2026-11-25T10:00:00.000Z", score: 10, wave: 2, accuracy: 0.9, longestStreak: 5 }],
         helpSeen: true,
       }),
     );

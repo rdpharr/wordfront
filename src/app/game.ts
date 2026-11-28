@@ -42,7 +42,7 @@ const RUN_INFO = {
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
-const RECORD_NAME: Record<RecordKey, string> = { score: "score", accuracy: "accuracy", wpm: "speed", longestStreak: "streak" };
+const RECORD_NAME: Record<RecordKey, string> = { score: "score", accuracy: "accuracy", longestStreak: "streak" };
 
 export class App {
   private platform = detectPlatform();
@@ -501,7 +501,6 @@ export class App {
       score: sc.score,
       wave: sim.wave,
       accuracy: sc.accuracy,
-      wpm: Math.round(sim.wpm * 10) / 10,
       longestStreak: sc.longestStreak,
     };
     const records = newRecords(this.data.history, run);
@@ -518,7 +517,6 @@ export class App {
          <tr><td>Wave reached</td><td class="num">${sim.wave}</td></tr>
          <tr${rec("accuracy")}><td>Accuracy</td><td class="num">${pct(sc.accuracy)}</td></tr>
          <tr${rec("longestStreak")}><td>Longest streak</td><td class="num">${sc.longestStreak}</td></tr>
-         <tr${rec("wpm")}><td>Typing speed</td><td class="num">${run.wpm.toFixed(1)} WPM</td></tr>
          <tr><td>Most-missed letters</td><td class="num">${
            missed.length ? missed.map((m) => `${m.letter.toUpperCase()} ×${m.count}`).join(", ") : "none"
          }</td></tr>

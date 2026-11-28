@@ -74,6 +74,7 @@ describe("run log", () => {
       errors: sim.scoring.errors,
       longest_streak: sim.scoring.longestStreak,
     });
+    expect(end).not.toHaveProperty("wpm"); // dropped after 1.0
     const keys = recs.filter((r) => r.type === "key");
     expect(keys.filter((k) => k.correct).length).toBe(sim.scoring.correct);
     expect(keys.filter((k) => !k.correct).length).toBe(sim.scoring.errors);

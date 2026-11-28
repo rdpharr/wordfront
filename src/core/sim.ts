@@ -784,10 +784,4 @@ export class Sim {
     if (!live.length) return "ignore";
     return live.some((e) => remaining(e)[0] === ch) ? "hit" : "miss";
   }
-
-  /** Words per minute from correct letters over active play time. */
-  get wpm(): number {
-    const min = this.tMs / 60000;
-    return min > 0 ? this.scoring.correct / 5 / min : 0;
-  }
 }
