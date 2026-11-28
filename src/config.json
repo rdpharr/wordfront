@@ -73,7 +73,7 @@
     "destroyerEvery": 3,
     "oppressorEvery": 7,
     "spawnLettersPerSec": 3.2,
-    "spawnLettersPerSecGrowth": 1.05,
+    "spawnLettersPerSecGrowth": 1.03,
     "spawnLettersPerSecMax": 8.0,
     "spawnGapMin": 0.4,
     "spawnGapMax": 4.0,
@@ -91,8 +91,8 @@
   "difficulty": {
     "_note": "Which slice of each length's words (easiest first, 0..1) an enemy type draws from. The slice slides from start on wave rampFrom to end on wave rampTo and stays there. easyMix of the words come from easyBand instead, so a wave keeps some easy words. Bullets (single letters) have no slice.",
     "rampFrom": 1,
-    "rampTo": 18,
-    "easyMix": 0.25,
+    "rampTo": 12,
+    "easyMix": 0.2,
     "easyBand": [0, 0.3],
     "bands": {
       "mine": { "start": [0, 0.35], "end": [0.25, 0.75] },

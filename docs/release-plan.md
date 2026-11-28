@@ -107,3 +107,7 @@ Getting Wordfront ready to publish. Decided 2026-11-26.
       the AppImage didn't include it. Fixed in 1.0.0 (`bundleMediaFramework`).
 - [x] Released v1.0.0 on 2026-11-27. Not tested before release, by decision: macOS, the
       `.deb`/`.rpm`, Firefox and Safari, and non-US keyboard layouts. Fix what players report.
+- [x] Released v1.1.0 on 2026-11-28: harder words carry the later waves (issue 2), tuned
+      from 5 playtest runs in `npm run playtest` (median wave 12; 1.0 was 13). The last three
+      changes (word ramp ends at wave 12, easy share 20%, send rate grows 3%) ship untested in
+      play, by decision.

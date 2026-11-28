@@ -6,18 +6,22 @@ All notable changes to Wordfront. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-11-28
+
 ### Changed
 
 - Later waves get harder through harder words, not just more enemies. Every word has a
   typing-difficulty score (slow letters, same-finger pairs, row jumps, likely slips and
   rare words), and each enemy type draws from a slice of the list that moves toward the
-  hardest words as the waves go on. A quarter of the words stay easy so waves keep a rhythm.
+  hardest words as the waves go on; Destroyers and Oppressors reach the hardest by wave 12.
+  A fifth of the words stay easy so waves keep a rhythm.
 - The word list has grown from 4,810 to 7,262 words, adding less common (but still
   familiar) words so the hard end has range.
 - Enemies are spaced by how long their words take to type, not just their length.
-- From wave 10, a Mine is added every other wave instead of every wave, and enemies speed
-  up by 3% a wave instead of 5%.
-- Harder-than-average words score bonus points when finished.
+- From wave 10, a Mine is added every other wave instead of every wave. Enemies speed up by
+  3% a wave instead of 5%, and the rate new enemies are sent in grows 3% a wave instead of 5%.
+- Harder-than-average words score bonus points when finished, so scores run a little higher
+  than in 1.0.
 
 ### Added
 
@@ -68,7 +72,8 @@ The first public release.
 
 - Code under MIT; art and music CC0; the word list CC BY-SA 4.0.
 
-[Unreleased]: https://github.com/rdpharr/wordfront/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/rdpharr/wordfront/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/rdpharr/wordfront/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/rdpharr/wordfront/compare/v0.9.1...v1.0.0
 [0.9.1]: https://github.com/rdpharr/wordfront/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/rdpharr/wordfront/releases/tag/v0.9.0
