@@ -64,6 +64,14 @@ export interface Tunables {
   };
   waves: RawConfig["waves"];
   uniqueFirstLetterTries: number;
+  difficulty: {
+    rampFrom: number;
+    rampTo: number;
+    easyMix: number;
+    easyBand: [number, number];
+    bands: Partial<Record<EnemyKind, { start: [number, number]; end: [number, number] }>>;
+  };
+  difficultyBonus: number;
   multiplierSteps: { streak: number; multiplier: number }[];
   closeCallDistance: number;
 }
@@ -145,9 +153,23 @@ export function resolveConfig(c: RawConfig = raw): Tunables {
     },
     waves: c.waves,
     uniqueFirstLetterTries: c.words.uniqueFirstLetterTries,
+    difficulty: resolveDifficulty(c.difficulty),
+    difficultyBonus: c.scoring.difficultyBonus,
     multiplierSteps: [...c.scoring.multiplierSteps].sort((a, b) => a.streak - b.streak),
     closeCallDistance: c.logging.closeCallDistance,
   };
+}
+
+type Pair = number[];
+type RawBands = { start: Pair; end: Pair };
+
+function resolveDifficulty(d: RawConfig["difficulty"]): Tunables["difficulty"] {
+  const pair = (p: Pair): [number, number] => [p[0]!, p[1]!];
+  const bands: Tunables["difficulty"]["bands"] = {};
+  for (const [k, b] of Object.entries(d.bands as Record<string, RawBands>)) {
+    bands[k as EnemyKind] = { start: pair(b.start), end: pair(b.end) };
+  }
+  return { rampFrom: d.rampFrom, rampTo: d.rampTo, easyMix: d.easyMix, easyBand: pair(d.easyBand), bands };
 }
 
 export const rawConfig: RawConfig = raw;

@@ -36,7 +36,7 @@ export function helpHtml(cfg: Tunables): string {
             If several words start with that letter, you lock on to the nearest.</li>
         <li>${key("Backspace")} drops the lock so you can switch to another word.</li>
         <li>A wrong letter jams your rifles for a moment and resets your streak. Accuracy beats speed.</li>
-        <li>Streaks score more: ${steps}.</li>
+        <li>Streaks score more: ${steps}. Words that are harder to type score bonus points.</li>
       </ul>
       <h3>Airstrikes ${key("Enter")}</h3>
       <ul>

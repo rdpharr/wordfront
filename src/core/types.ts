@@ -78,6 +78,8 @@ export type SimEvent = Base &
         id: number;
         kind: EnemyKind;
         word: string;
+        /** typing difficulty per letter, relative to the word list's average */
+        difficulty: number;
         x: number;
         y: number;
         speed: number;
@@ -103,6 +105,8 @@ export type SimEvent = Base &
         id: number;
         kind: EnemyKind;
         cause: "typed" | "emp";
+        /** extra points for a word harder than average (scoring.difficultyBonus) */
+        bonus: number;
         msAlive: number;
         distance: number;
         misses: number;

@@ -23,7 +23,7 @@ const out = path.resolve(args.get("out") ?? "sim-logs");
 const seed0 = Number(args.get("seed") ?? 1);
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const words = fs.readFileSync(path.join(root, "src", "words.txt"), "utf8").split(/\s+/).filter(Boolean);
+const words = fs.readFileSync(path.join(root, "src", "words.txt"), "utf8").split(/\r?\n/).filter((l) => l.trim());
 const bank = new WordBank(words);
 const cfg = resolveConfig();
 const info = { build: "sim", configHash: configHash(rawConfig), wordsHash: wordsHash(words), tunables: rawConfig };

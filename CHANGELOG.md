@@ -6,6 +6,26 @@ All notable changes to Wordfront. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Later waves get harder through harder words, not just more enemies. Every word has a
+  typing-difficulty score (slow letters, same-finger pairs, row jumps, likely slips and
+  rare words), and each enemy type draws from a slice of the list that moves toward the
+  hardest words as the waves go on. A quarter of the words stay easy so waves keep a rhythm.
+- The word list has grown from 4,810 to 7,262 words, adding less common (but still
+  familiar) words so the hard end has range.
+- Enemies are spaced by how long their words take to type, not just their length.
+- From wave 10, a Mine is added every other wave instead of every wave, and enemies speed
+  up by 3% a wave instead of 5%.
+- Harder-than-average words score bonus points when finished.
+
+### Added
+
+- `npm run playtest`: the dev server with saves and run logs kept in `playtest-data/`,
+  apart from the real game's.
+- `tools/analyze.py` reports word difficulty by wave, time and misses by difficulty tier,
+  the letter pairs missed most, and transpositions ("teh" for "the").
+
 ## [1.0.0] - 2026-11-27
 
 ### Fixed

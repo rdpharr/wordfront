@@ -4,7 +4,7 @@ import { RunLogger, wordsHash } from "../core/runlog";
 import { Sim } from "../core/sim";
 import type { SimEvent, SimInput } from "../core/types";
 import { WordBank } from "../core/words";
-import { WORDS } from "../core/wordlist";
+import { WORD_LINES } from "../core/wordlist";
 import { loadAssets } from "./assets";
 import { Audio } from "./audio";
 import { keyToInput } from "./keys";
@@ -32,11 +32,11 @@ type State = "title" | "playing" | "paused" | "dying" | "over" | Menu;
 const isMenu = (s: State): s is Menu => s === "options" || s === "help" || s === "about" || s === "reset";
 
 const cfg = resolveConfig();
-const bank = new WordBank(WORDS);
+const bank = new WordBank(WORD_LINES);
 const RUN_INFO = {
   build: pkg.version,
   configHash: configHash(rawConfig),
-  wordsHash: wordsHash(WORDS),
+  wordsHash: wordsHash(WORD_LINES),
   tunables: rawConfig,
 };
 

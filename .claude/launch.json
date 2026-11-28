@@ -8,6 +8,12 @@
       "port": 5199
     },
     {
+      "name": "wordfront-playtest",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "playtest"],
+      "port": 5198
+    },
+    {
       "name": "wordfront-web",
       "runtimeExecutable": "npx",
       "runtimeArgs": ["vite", "preview", "--port", "5200", "--strictPort"],

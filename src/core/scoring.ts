@@ -32,6 +32,16 @@ export class Scoring {
     return m;
   }
 
+  /**
+   * Extra points for finishing a word harder than average: round(letters x (factor - 1)
+   * x scale) at the streak multiplier `mult`. Returns the points added.
+   */
+  wordBonus(letters: number, factor: number, scale: number, mult: number): number {
+    const pts = Math.round(letters * Math.max(0, factor - 1) * scale) * mult;
+    this.score += pts;
+    return pts;
+  }
+
   miss(expected: string | null): void {
     this.streak = 0;
     this.multiplier = 1;

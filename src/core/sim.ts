@@ -3,8 +3,8 @@ import { Rng } from "./rng";
 import { Scoring, accuracy } from "./scoring";
 import { chooseTarget, remaining } from "./targeting";
 import type { Bolt, Emp, Enemy, EnemyKind, Phase, SimEvent, SimInput } from "./types";
-import { composition, fanCount as fanCountFor, spawnGap, spawnLps, speedFactor } from "./waves";
-import type { WordBank } from "./words";
+import { composition, difficultyBand, fanCount as fanCountFor, spawnGap, spawnLps, speedFactor } from "./waves";
+import type { Band, WordBank } from "./words";
 
 type DistOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 type EventBody = DistOmit<SimEvent, "t" | "wave">;
@@ -145,7 +145,7 @@ export class Sim {
         const early = !due && this.sinceSpawn >= w.spawnGapMin && this.liveWords() < w.minOnScreen;
         if (!due && !early) break;
         const e = this.spawnFromQueue(this.queue.shift()!);
-        const gap = spawnGap(e.word.length, this.waveLps, w);
+        const gap = spawnGap(e.word.length * this.words.factor(e.word), this.waveLps, w);
         this.spawnT = early ? gap : this.spawnT + gap;
         this.sinceSpawn = 0;
       }
@@ -253,11 +253,16 @@ export class Sim {
     if (e.typed >= e.word.length) {
       e.dying = true;
       if (this.lockId === e.id) this.lockId = null;
+      const bonus =
+        e.kind === "bullet"
+          ? 0
+          : this.scoring.wordBonus(e.word.length, this.words.factor(e.word), this.cfg.difficultyBonus, mult);
       this.emit({
         type: "kill",
         id: e.id,
         kind: e.kind,
         cause: "typed",
+        bonus,
         msAlive: this.tMs - e.spawnMs,
         distance: this.dist(e),
         misses: e.missesOnWord,
@@ -398,6 +403,11 @@ export class Sim {
     return s;
   }
 
+  /** Test/debug hook: start wave n now (its queue refilled, its words drawn for wave n). */
+  jumpToWave(n: number): void {
+    this.startWave(n);
+  }
+
   /** Test/debug hook: place an enemy with a chosen word. */
   addEnemy(kind: EnemyKind, x: number, y: number, word: string, angle = Math.PI / 2): Enemy {
     return this.newEnemy(kind, x, y, angle, null, word);
@@ -421,6 +431,7 @@ export class Sim {
         this.takenFirsts(),
         this.usedWords,
         this.cfg.uniqueFirstLetterTries,
+        this.bandFor(kind),
       );
     if (kind !== "bullet") this.usedWords.add(word);
     const e: Enemy = {
@@ -456,8 +467,16 @@ export class Sim {
       spawnMs: this.tMs,
     };
     this.enemies.push(e);
-    this.emit({ type: "spawn", id: e.id, kind, word, x, y, speed: e.speed, parent });
+    this.emit({ type: "spawn", id: e.id, kind, word, difficulty: this.words.factor(word), x, y, speed: e.speed, parent });
     return e;
+  }
+
+  /** The difficulty slice this wave's `kind` draws from; easyMix of the time, the easy slice instead. */
+  private bandFor(kind: EnemyKind): Band | undefined {
+    const d = this.cfg.difficulty;
+    const band = difficultyBand(this.wave, kind, d);
+    if (!band) return undefined;
+    return d.easyMix > 0 && this.rng.next() < d.easyMix ? d.easyBand : band;
   }
 
   private spawnFromQueue(kind: EnemyKind): Enemy {
@@ -595,6 +614,7 @@ export class Sim {
           id: e.id,
           kind: e.kind,
           cause: "emp",
+          bonus: 0,
           msAlive: this.tMs - e.spawnMs,
           distance: this.dist(e),
           misses: e.missesOnWord,

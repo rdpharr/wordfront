@@ -1,0 +1,55 @@
+{
+ "letter_ms": {
+  "a": 232.4,
+  "b": 291.4,
+  "c": 290.2,
+  "d": 231.9,
+  "e": 216.1,
+  "f": 251.5,
+  "g": 259.4,
+  "h": 161.8,
+  "i": 185.8,
+  "j": 260,
+  "k": 234.9,
+  "l": 217.2,
+  "m": 217.5,
+  "n": 185.1,
+  "o": 201.0,
+  "p": 248.5,
+  "q": 308.9,
+  "r": 217.2,
+  "s": 263.3,
+  "t": 248.3,
+  "u": 216.4,
+  "v": 247.1,
+  "w": 307.4,
+  "x": 285.2,
+  "y": 265.5,
+  "z": 320.0
+ },
+ "pair_extra_ms": {
+  "alternate": 0.0,
+  "double": -24.4,
+  "same_finger": 12.1,
+  "same_hand_row": 10.3,
+  "same_hand_jump1": 27.0,
+  "same_hand_jump2": 25.8
+ },
+ "slip": {
+  "alternate": 0.0599,
+  "double": 0.0572,
+  "same_finger": 0.0577,
+  "same_hand_row": 0.0705,
+  "same_hand_jump1": 0.0722,
+  "same_hand_jump2": 0.0469
+ },
+ "first_letter_ms": 0,
+ "rarity_from": 4.0,
+ "rarity_per_zipf": 0.1,
+ "prior_weight": 40,
+ "fitted_from": {
+  "keystrokes": 10471,
+  "timed": 9355,
+  "runs": 22
+ }
+}

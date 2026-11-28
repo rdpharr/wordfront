@@ -14,6 +14,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "playtest": "vite --mode playtest --port 5198",
     "build": "tsc && vite build",
     "typecheck": "tsc",
     "test": "vitest run",

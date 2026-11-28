@@ -80,11 +80,30 @@
     "minOnScreen": 2,
     "_minOnScreenNote": "While a wave still has enemies to send, fewer than this many words on screen (Bullets don't count) brings the next one in early, but never sooner than spawnGapMin after the last spawn.",
     "_spawnNote": "Spawns are paced by letters, not a fixed interval: after each enemy the next waits (its word length / the wave's letters-per-second), clamped to spawnGapMin..spawnGapMax. Letters per second start at spawnLettersPerSec on wave 1 and grow by spawnLettersPerSecGrowth each wave, up to spawnLettersPerSecMax.",
-    "speedGrowth": 1.05,
+    "_spawnEffortNote": "The gap after each spawn uses the word's effort, not its raw length: letters x its difficulty factor (src/words.txt), so hard words space enemies out on their own.",
+    "mineGrowthUntil": 9,
+    "mineGrowthEvery": 2,
+    "_mineGrowthNote": "Each wave adds a Mine up to wave mineGrowthUntil; after that only every mineGrowthEvery-th wave does, so harder words, not more enemies, carry the later waves. mineGrowthUntil 0 keeps one Mine a wave forever.",
+    "speedGrowth": 1.03,
     "breakFor": 2.0
   },
   "words": { "uniqueFirstLetterTries": 20 },
+  "difficulty": {
+    "_note": "Which slice of each length's words (easiest first, 0..1) an enemy type draws from. The slice slides from start on wave rampFrom to end on wave rampTo and stays there. easyMix of the words come from easyBand instead, so a wave keeps some easy words. Bullets (single letters) have no slice.",
+    "rampFrom": 1,
+    "rampTo": 18,
+    "easyMix": 0.25,
+    "easyBand": [0, 0.3],
+    "bands": {
+      "mine": { "start": [0, 0.35], "end": [0.25, 0.75] },
+      "missile": { "start": [0, 0.5], "end": [0.15, 0.75] },
+      "destroyer": { "start": [0, 0.5], "end": [0.6, 1] },
+      "oppressor": { "start": [0.2, 0.6], "end": [0.7, 1] }
+    }
+  },
   "scoring": {
+    "difficultyBonus": 4,
+    "_difficultyBonusNote": "Finishing a word harder than average (difficulty factor f > 1) adds round(letters x (f - 1) x difficultyBonus) points, times the streak multiplier. 0 turns it off.",
     "multiplierSteps": [
       { "streak": 20, "multiplier": 2 },
       { "streak": 50, "multiplier": 3 }

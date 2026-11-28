@@ -2,10 +2,10 @@ import { resolveConfig, rawConfig, type RawConfig } from "../src/core/config";
 import { Sim } from "../src/core/sim";
 import type { SimEvent, SimInput } from "../src/core/types";
 import { WordBank } from "../src/core/words";
-import { WORDS } from "../src/core/wordlist";
+import { WORD_LINES } from "../src/core/wordlist";
 
 export const cfg = resolveConfig();
-export const bank = new WordBank(WORDS);
+export const bank = new WordBank(WORD_LINES);
 
 export function newSim(seed = 1, raw: RawConfig = rawConfig): Sim {
   return new Sim(resolveConfig(raw), bank, seed);

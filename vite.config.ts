@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { defineConfig, type Plugin } from "vitest/config";
 import { appendLog, logEnds, pruneLogs, readSave, writeSave } from "./dev/datastore.ts";
@@ -52,12 +53,19 @@ function datastore(): Plugin {
   };
 }
 
-export default defineConfig({
-  // GitHub Pages serves the web version from /wordfront/ (WF_BASE is set by the Pages workflow)
-  base: process.env.WF_BASE || "/",
-  plugins: [datastore()],
-  server: { port: 5199, strictPort: true },
-  build: { target: "es2022" },
-  // the shared CI runners (Windows especially) can stall a test past the 5 s default
-  test: { include: ["tests/**/*.test.ts"], testTimeout: 30_000 },
+export default defineConfig(({ mode }) => {
+  // `npm run playtest`: keep test runs in playtest-data/ (gitignored) instead of the real
+  // save folder, so a build under tuning never mixes into the 1.0 history and records
+  if (mode === "playtest" && !process.env.WORDFRONT_DATA_DIR) {
+    process.env.WORDFRONT_DATA_DIR = path.resolve(import.meta.dirname, "playtest-data");
+  }
+  return {
+    // GitHub Pages serves the web version from /wordfront/ (WF_BASE is set by the Pages workflow)
+    base: process.env.WF_BASE || "/",
+    plugins: [datastore()],
+    server: { port: 5199, strictPort: true },
+    build: { target: "es2022" },
+    // the shared CI runners (Windows especially) can stall a test past the 5 s default
+    test: { include: ["tests/**/*.test.ts"], testTimeout: 30_000 },
+  };
 });

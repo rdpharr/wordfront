@@ -18,7 +18,7 @@ if (!file) {
 }
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const words = fs.readFileSync(path.join(root, "src", "words.txt"), "utf8").split(/\s+/).filter(Boolean);
+const words = fs.readFileSync(path.join(root, "src", "words.txt"), "utf8").split(/\r?\n/).filter((l) => l.trim());
 const result = replayRun(parseLog(fs.readFileSync(file, "utf8")), new WordBank(words), words);
 
 for (const w of result.warnings) console.warn(`warning: ${w}`);

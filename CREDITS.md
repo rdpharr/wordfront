@@ -14,11 +14,18 @@
 
 Plus a hand-made blocklist in the script (abbreviations, names, and terms that don't suit a cartoon game).
 
+Each word's difficulty factor comes from `tools/typing_model.py`: a model of how long each
+letter and letter pair takes to type, fitted to the developer's own play logs
+(`tools/typing_model.json`).
+
 To rebuild: install wordfreq in a throwaway environment, download the two lists, then
 
 ```
 python -I tools/build_words.py --dic en_US.dic --aff en_US.aff --blocklist en --out src/words.txt
 ```
+
+To refit the typing model from run logs first:
+`python -I tools/typing_model.py fit <logs folder>`.
 
 ## Art and music
 

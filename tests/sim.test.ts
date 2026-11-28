@@ -79,9 +79,12 @@ describe("targeting", () => {
     const e = s.addEnemy("mine", 270, 300, "cow");
     s.addEnemy("mine", 100, 200, "dog");
     const evs = typeEach(s, "cow");
-    expect(ofType(evs, "kill")[0]).toMatchObject({ id: e.id, cause: "typed" });
+    const kill = ofType(evs, "kill")[0]!;
+    expect(kill).toMatchObject({ id: e.id, cause: "typed" });
     expect(s.lockId).toBeNull();
-    expect(s.scoring.score).toBe(3);
+    // a point a letter, plus the bonus for a word harder than average
+    expect(kill.bonus).toBe(Math.round(3 * Math.max(0, bank.factor("cow") - 1) * cfg.difficultyBonus));
+    expect(s.scoring.score).toBe(3 + kill.bonus);
     const later = stepN(s, 60);
     expect(ofType(later, "hit").some((h) => h.id === e.id && h.final)).toBe(true);
     expect(s.enemies.find((x) => x.id === e.id)).toBeUndefined();
@@ -594,7 +597,8 @@ describe("determinism", () => {
     const errors = keys.length - correct;
     expect(s.scoring.correct).toBe(correct);
     expect(s.scoring.errors).toBe(errors);
-    expect(s.scoring.score).toBe(keys.filter((k) => k.correct).reduce((a, k) => a + k.multiplier, 0));
+    const bonuses = ofType(events, "kill").reduce((a, k) => a + k.bonus, 0);
+    expect(s.scoring.score).toBe(keys.filter((k) => k.correct).reduce((a, k) => a + k.multiplier, 0) + bonuses);
     let streak = 0;
     let longest = 0;
     for (const k of keys) {
@@ -602,5 +606,55 @@ describe("determinism", () => {
       longest = Math.max(longest, streak);
     }
     expect(s.scoring.longestStreak).toBe(longest);
+  });
+});
+
+describe("word difficulty", () => {
+  const spawns = (raw = rawConfig, waves = 20) => {
+    const s = newSim(9, raw);
+    const out: Extract<SimEvent, { type: "spawn" }>[] = [];
+    for (let n = 1; n <= waves; n++) {
+      // jump straight to wave n and let it spawn its queue; clearing the field each step
+      // keeps spawns coming early (minOnScreen) and the squad alive
+      s.jumpToWave(n);
+      for (let i = 0; i < 60 * 60 && s.queue.length > 0; i++) {
+        s.enemies = [];
+        out.push(...ofType(s.step(), "spawn"));
+      }
+    }
+    return out;
+  };
+
+  it("later waves draw harder words for the same enemy type", () => {
+    const destroyers = spawns().filter((e) => e.kind === "destroyer");
+    const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+    const early = destroyers.filter((e) => e.wave <= 6).map((e) => e.difficulty);
+    const late = destroyers.filter((e) => e.wave >= 16).map((e) => e.difficulty);
+    expect(avg(late)).toBeGreaterThan(avg(early) + 0.03);
+  });
+
+  it("every spawn logs its word's difficulty factor", () => {
+    for (const e of spawns(rawConfig, 3)) expect(e.difficulty).toBe(bank.factor(e.word));
+  });
+
+  it("with no easy mix, a late Oppressor's word comes from its end band", () => {
+    const raw = structuredClone(rawConfig);
+    raw.difficulty.easyMix = 0;
+    const [lo] = raw.difficulty.bands.oppressor.end;
+    for (const e of spawns(raw, 25).filter((x) => x.kind === "oppressor" && x.wave >= raw.difficulty.rampTo)) {
+      const b = bank.bucket(e.word.length);
+      expect(b.indexOf(e.word) / b.length).toBeGreaterThanOrEqual(lo! - 0.01);
+    }
+  });
+
+  it("finishing a hard word scores the difficulty bonus at the streak multiplier", () => {
+    const s = emptySim();
+    const word = "awkward";
+    s.addEnemy("destroyer", 270, 200, word);
+    const kill = ofType(typeEach(s, word), "kill")[0]!;
+    const expected = Math.round(word.length * (bank.factor(word) - 1) * cfg.difficultyBonus);
+    expect(expected).toBeGreaterThan(0);
+    expect(kill.bonus).toBe(expected);
+    expect(s.scoring.score).toBe(word.length + expected);
   });
 });

@@ -31,9 +31,10 @@ def build(con: duckdb.DuckDBPyConnection, logs: Path, config: str | None) -> Non
     con.execute(
         f"""
         create or replace view ev_all as
-        select * from read_json('{pattern}', format = 'newline_delimited',
-                                union_by_name = true, maximum_object_size = 16777216,
-                                ignore_errors = true)
+        select *, row_number() over () as seq
+        from read_json('{pattern}', format = 'newline_delimited',
+                       union_by_name = true, maximum_object_size = 16777216,
+                       ignore_errors = true)
         """
     )
     # only runs that finished writing (have a run_end); optionally one config
@@ -68,12 +69,15 @@ def build(con: duckdb.DuckDBPyConnection, logs: Path, config: str | None) -> Non
         where ws.type = 'wave_start'
         """
     )
+    # word difficulty and its bonus came in after 1.0; older runs show null
+    difficulty = "s.difficulty" if "difficulty" in have else "null::double"
+    bonus = "k.bonus" if "bonus" in have else "null::bigint"
     con.execute(
-        """
+        f"""
         create or replace table enemies as
         select s.run_id, s.wave, s.id, s.kind, s.word, length(s.word) as letters, s.t as spawned_t,
-               s.x, s.y, s.speed,
-               k.cause as killed_by, k.ms_alive, k.misses, k.distance as distance_at_death
+               s.x, s.y, s.speed, {difficulty} as difficulty,
+               k.cause as killed_by, k.ms_alive, k.misses, k.distance as distance_at_death, {bonus} as bonus
         from ev s
         left join ev k on k.run_id = s.run_id and k.id = s.id and k.type = 'kill'
         where s.type = 'spawn'
@@ -82,10 +86,35 @@ def build(con: duckdb.DuckDBPyConnection, logs: Path, config: str | None) -> Non
     con.execute(
         """
         create or replace table keystrokes as
-        select k.run_id, k.t, k.wave, k.char, k.expected, cast(k.correct as boolean) as correct, k.id as enemy_id,
-               k.ms_since_prev, k.multiplier, e.word, e.kind
+        select k.run_id, k.seq, k.t, k.wave, k.char, k.expected, cast(k.correct as boolean) as correct,
+               k.id as enemy_id, k.ms_since_prev, k.multiplier, e.word, e.kind, e.difficulty
         from ev k left join enemies e on e.run_id = k.run_id and e.id = k.id
         where k.type = 'key'
+        """
+    )
+    # each keystroke on a word with its place in it: pos = letters already typed right,
+    # prev = the letter before (null on the first), and whether the key before (any key,
+    # even one that hit nothing) was right on this same word: only then is ms_since_prev
+    # a typing time for the pair. Keys are ordered by time; seq (read order) only breaks
+    # ties between keys in the same step.
+    con.execute(
+        """
+        create or replace table word_keys as
+        select *,
+               case when pos > 0 then substr(word, pos, 1) end as prev,
+               substr(word, pos + 2, 1) as after
+        from (
+            select *,
+                   coalesce(sum(correct::int) over (partition by run_id, enemy_id order by t, seq
+                                                    rows between unbounded preceding and 1 preceding), 0)::bigint as pos
+            from (
+                select *,
+                       coalesce(lag(correct) over (partition by run_id order by t, seq), false)
+                         and lag(enemy_id) over (partition by run_id order by t, seq) = enemy_id as prev_right_here
+                from keystrokes
+            )
+            where enemy_id is not null and word is not null
+        )
         """
     )
 
@@ -292,7 +321,11 @@ def report(con: duckdb.DuckDBPyConnection) -> None:
         """,
     )
 
-    # 5. Engagement
+    # 5. Word difficulty
+    if con.sql("select count(difficulty) from enemies").fetchall()[0][0]:
+        report_difficulty(con)
+
+    # 6. Engagement
     show(
         con,
         "Engagement",
@@ -310,6 +343,78 @@ def report(con: duckdb.DuckDBPyConnection) -> None:
         from ordered
         """,
         "Minutes between runs counts from the end of one run's active play to the next start (pauses inflate it).",
+    )
+
+
+def report_difficulty(con: duckdb.DuckDBPyConnection) -> None:
+    """Does the difficulty score match how hard words actually are to type?"""
+    show(
+        con,
+        "Word difficulty: does it rise with the wave?",
+        """
+        select wave,
+               round(avg(difficulty) filter (where kind = 'mine'), 3) as mine,
+               round(avg(difficulty) filter (where kind = 'missile'), 3) as missile,
+               round(avg(difficulty) filter (where kind = 'destroyer'), 3) as destroyer,
+               round(avg(difficulty) filter (where kind = 'oppressor'), 3) as oppressor,
+               round(avg(letters * difficulty) filter (where kind <> 'bullet'), 1) as avg_effort_letters,
+               coalesce(sum(bonus), 0) as bonus_points
+        from enemies where difficulty is not null group by all order by wave
+        """,
+        "Average difficulty factor of the words each enemy type drew (1 = an average word). "
+        "effort = letters x difficulty, which is what spawn spacing uses.",
+    )
+    show(
+        con,
+        "Word difficulty: is a harder score really slower and more error-prone?",
+        """
+        with k as (
+            select *, case when difficulty < 0.95 then '1 easy (<0.95)'
+                           when difficulty <= 1.05 then '2 average'
+                           else '3 hard (>1.05)' end as tier
+            from word_keys where kind <> 'bullet' and pos > 0 and difficulty is not null
+        )
+        select tier, count(distinct (run_id, enemy_id)) as words, count(*) as keystrokes,
+               round(median(ms_since_prev) filter (where correct and prev_right_here and ms_since_prev < 1500)) as median_ms_per_letter,
+               round(100.0 * avg((not correct)::int), 1) as miss_pct
+        from k group by all order by tier
+        """,
+        "Letters after the first. If 'hard' isn't slower or missed more than 'easy', the typing model "
+        "needs refitting: python -I tools/typing_model.py fit <logs folder>, then rebuild the word list.",
+    )
+    show(
+        con,
+        "Word difficulty: letter pairs typed wrong most often",
+        """
+        select prev || char as pair_typed, prev || expected as pair_wanted, count(*) as times
+        from word_keys where not correct and prev is not null
+        group by all order by times desc limit 12
+        """,
+        "What was typed in place of the wanted pair.",
+    )
+    show(
+        con,
+        "Word difficulty: transpositions ('teh' for 'the')",
+        """
+        select prev || expected || after as wanted, prev || after || expected as typed_as, count(*) as times,
+               list(distinct word) as words
+        from word_keys
+        where not correct and after <> '' and char = after and prev is not null
+        group by all order by times desc limit 15
+        """,
+        "A wrong letter that was the word's next letter: the two were typed in the wrong order.",
+    )
+    show(
+        con,
+        "Word difficulty: slowest and most-missed pairs (at least 25 tries)",
+        """
+        select prev || expected as pair, count(*) as tries,
+               round(100.0 * avg((not correct)::int), 1) as miss_pct,
+               round(median(ms_since_prev) filter (where correct and prev_right_here and ms_since_prev < 1500)) as median_ms
+        from word_keys where prev is not null
+        group by all having count(*) >= 25
+        order by miss_pct desc, median_ms desc limit 15
+        """,
     )
 
 

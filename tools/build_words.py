@@ -4,38 +4,46 @@ Words are ranked by real-world frequency (wordfreq), kept only if they are
 lowercase dictionary words (Hunspell en_US, with its suffix/prefix rules expanded,
 so names and abbreviations drop out), and filtered against an offensive-word
 blocklist (LDNOOBW "en") plus a few extra terms that don't suit a cartoon game.
-The most frequent words of each length are kept, with per-length quotas so the
-long words Destroyers and Oppressors need are plentiful.
+The most frequent words of each length are kept, down to --min-zipf, with
+per-length quotas so the long words Destroyers and Oppressors need are plentiful.
+
+Each word is written with its difficulty factor: how long it takes to type per
+letter (tools/typing_model.py) divided by the list's average, so 1.00 is an average
+word, 1.20 one that takes a fifth longer per letter. Within each length the words
+are listed easiest first; the game picks from slices of that order by wave.
 
 Build-time only; nothing here ships with the game. Run with an environment that
 has wordfreq installed:
 
     python -I tools/build_words.py --dic en_US.dic --aff en_US.aff \
-        --blocklist ldnoobw-en.txt --out src/words.txt
+        --blocklist ldnoobw-en.txt --out src/words.txt         --previous src/words.txt --new-words new-words.txt
+
+--new-words lists the words that weren't in --previous, for reading through.
 """
 
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import re
 from collections import Counter
 from pathlib import Path
 
 from wordfreq import top_n_list, zipf_frequency
 
-# words kept per length (length 1 is the alphabet, added by the game)
+# most words kept per length (length 1 is the alphabet, added by the game)
 QUOTAS = {
     2: 60,
-    3: 380,
-    4: 700,
-    5: 700,
-    6: 650,
-    7: 600,
-    8: 500,
-    9: 450,
-    10: 350,
-    11: 250,
-    12: 200,
+    3: 600,
+    4: 1000,
+    5: 1000,
+    6: 1000,
+    7: 900,
+    8: 800,
+    9: 700,
+    10: 600,
+    11: 450,
+    12: 350,
 }
 
 # Real two-letter words; Hunspell's lowercase two-letter entries include
@@ -93,6 +101,34 @@ EXTRA_BLOCK = set(
     abuse abused assault murder murdered victim victims cancer disease diseases
     prison prisoners imprisonment criminal criminals crime crimes guilty arrest
     arrested police cops jail hate hell damn allegations prosecution surveillance aids
+    """.split()
+    # found reading the rarer words added when difficulty scores came in (zipf 3-4):
+    # abbreviations and fragments
+    + """
+    adv bbl cir cpl ecu ftp hap inf lat lei mam mot mpg mtg mun mus pct pom ppm pvt rah
+    rel sch seq ssh syn tbs tsp tum ump viz wot nee ova bod deb kip ism ifs asap govt
+    thru comp para mega meta rand yang shah nova offs viii
+    """.split()
+    # names, places and brands
+    + """
+    hank mick modi troy chad terry bobby bailey nelson cooper potter turner warren wright
+    sierra wellington shanghai guinea welsh batman superman bitcoin jeep intel java
+    """.split()
+    # interjections, insults and crude
+    + "oops whoa gosh heck blah shh outta congrats freaking idiots bloody dong lust pus pox sod".split()
+    # religion, politics, identity
+    + """
+    amen sins thee protestant evangelical theological archbishop missionary missionaries
+    pastor parish gospel worship salvation commandments liberals socialism capitalism
+    capitalist nationalism feminist senators congressman legislators confederate
+    lesbian heterosexual blacks whites aboriginal immigrant foreigners minorities
+    """.split()
+    # crime, violence, drugs, illness and sex
+    + """
+    assassinated manslaughter kidnapped kidnapping imprisoned persecution harassment
+    perpetrators prosecutor prosecutors defendant defendants terror cannabis alcoholic
+    cigarette tobacco gambling casino champagne diabetes tuberculosis chemotherapy
+    hypertension psychiatric deceased testosterone underwear
     """.split()
 )
 
@@ -155,6 +191,14 @@ def blocked(w: str, block: set[str]) -> bool:
     return False
 
 
+def typing_model():
+    # tools/ isn't on the path under `python -I`, so load the sibling module by file
+    spec = importlib.util.spec_from_file_location("typing_model", Path(__file__).with_name("typing_model.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dic", type=Path, required=True)
@@ -162,7 +206,13 @@ def main() -> None:
     ap.add_argument("--blocklist", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--pool", type=int, default=300_000, help="how many frequent words to consider")
+    ap.add_argument("--min-zipf", type=float, default=3.0, help="rarest word frequency kept (zipf scale)")
+    ap.add_argument("--previous", type=Path, help="the list being replaced, to report new words")
+    ap.add_argument("--new-words", type=Path, help="write words not in --previous here")
     args = ap.parse_args()
+    tm = typing_model()
+    model = tm.load()
+    jam = tm.jam_ms()
 
     dictionary = load_hunspell(args.dic, args.aff)
     block = load_blocklist(args.blocklist) | EXTRA_BLOCK
@@ -172,21 +222,42 @@ def main() -> None:
         n = len(w)
         if n not in QUOTAS or len(picked[n]) >= QUOTAS[n]:
             continue
+        if zipf_frequency(w, "en") < args.min_zipf:
+            break  # top_n_list is most frequent first
         if not WORD_RE.match(w) or w not in dictionary or blocked(w, block):
             continue
         if n == 2 and w not in TWO_LETTER:
             continue
         picked[n].append(w)
 
-    lines = [w for n in sorted(picked) for w in picked[n]]
+    # difficulty: ms per letter, relative to the average over the whole list
+    per_letter = {w: tm.word_effort(w, zipf_frequency(w, "en"), model, jam) / len(w) for n in picked for w in picked[n]}
+    mean = sum(per_letter.values()) / len(per_letter)
+    factor = {w: v / mean for w, v in per_letter.items()}
+    lines = []
+    for n in sorted(picked):
+        picked[n].sort(key=lambda w: (factor[w], w))
+        lines += [f"{w} {factor[w]:.3f}" for w in picked[n]]
     args.out.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 
-    counts = Counter(len(w) for w in lines)
-    print(f"dictionary forms: {len(dictionary):,}; blocklist: {len(block):,}")
-    print(f"wrote {len(lines):,} words to {args.out}")
+    counts = Counter(len(w) for n in picked for w in picked[n])
+    print(f"dictionary forms: {len(dictionary):,}; blocklist: {len(block):,}; typing model: {model.get('fitted_from')}")
+    print(f"wrote {sum(counts.values()):,} words to {args.out}")
     for n in sorted(counts):
-        last = picked[n][-1]
-        print(f"  len {n:2}: {counts[n]:4}  (rarest kept: {last!r}, zipf {zipf_frequency(last, 'en'):.2f})")
+        ws = picked[n]
+        rarest = min(ws, key=lambda w: zipf_frequency(w, "en"))
+        k = max(1, len(ws) * 3 // 10)
+        print(
+            f"  len {n:2}: {counts[n]:4} (rarest {rarest!r} zipf {zipf_frequency(rarest, 'en'):.2f}); "
+            f"factor {factor[ws[0]]:.2f}..{factor[ws[-1]]:.2f}; 30% slice = {k} words\n"
+            f"          easiest {', '.join(ws[:5])}\n          hardest {', '.join(ws[-5:])}"
+        )
+
+    if args.previous and args.new_words:
+        old = {line.split()[0] for line in args.previous.read_text(encoding="utf-8").splitlines() if line.strip()}
+        new = [w for n in sorted(picked) for w in sorted(picked[n]) if w not in old]
+        args.new_words.write_text("\n".join(new) + "\n", encoding="utf-8", newline="\n")
+        print(f"{len(new):,} new words (not in {args.previous}) written to {args.new_words}")
 
 
 if __name__ == "__main__":
