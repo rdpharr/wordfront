@@ -10,11 +10,10 @@ export const CHART_RUNS = 1000;
 /** Past this many runs, plain runs lose their dots so the line stays readable; records keep theirs. */
 const DOTS_UP_TO = 60;
 
-const LABEL: Record<RecordKey, string> = { score: "Score", accuracy: "Accuracy", wpm: "WPM", longestStreak: "Best streak" };
+const LABEL: Record<RecordKey, string> = { score: "Score", accuracy: "Accuracy", longestStreak: "Best streak" };
 const FMT: Record<RecordKey, (v: number) => string> = {
   score: (v) => Math.round(v).toLocaleString(),
   accuracy: (v) => `${(v * 100).toFixed(1)}%`,
-  wpm: (v) => v.toFixed(1),
   longestStreak: (v) => String(Math.round(v)),
 };
 
@@ -98,7 +97,7 @@ function chart(s: Series, first: string, last: string): string {
   </svg>`;
 }
 
-/** The title screen's run history: score, accuracy, WPM and best streak over time, records in gold. */
+/** The title screen's run history: score, accuracy and best streak over time, records in gold. */
 export function historyHtml(history: readonly RunRecord[]): string {
   if (history.length === 0) return "";
   const shown = history.slice(-CHART_RUNS);

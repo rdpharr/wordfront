@@ -130,7 +130,6 @@ export class RunLogger {
       step: s.stepCount,
       score: sc.score,
       accuracy: sc.accuracy,
-      wpm: s.wpm,
       longest_streak: sc.longestStreak,
       correct: sc.correct,
       errors: sc.errors,
