@@ -6,6 +6,16 @@ All notable changes to Wordfront. The format follows
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-11-29
+
+### Added
+
+- The web version tells search engines and link previews what it is: a page title and
+  description, a preview image and card for links shared on chat and social sites, a
+  canonical address, structured data marking it as a free game, and a sitemap.
+- A web app manifest, so browsers can install the web version like an app.
+- GitHub Discussions are open for questions, ideas and sharing scores.
+
 ## [1.1.0] - 2026-11-28
 
 ### Changed
@@ -72,7 +82,8 @@ The first public release.
 
 - Code under MIT; art and music CC0; the word list CC BY-SA 4.0.
 
-[Unreleased]: https://github.com/rdpharr/wordfront/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/rdpharr/wordfront/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/rdpharr/wordfront/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/rdpharr/wordfront/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/rdpharr/wordfront/compare/v0.9.1...v1.0.0
 [0.9.1]: https://github.com/rdpharr/wordfront/compare/v0.9.0...v0.9.1

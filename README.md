@@ -105,7 +105,8 @@ desktop app without them:
 npx tauri build --config src-tauri/no-updater.conf.json
 ```
 
-Bug reports and ideas are welcome in [Issues](https://github.com/rdpharr/wordfront/issues).
+Bug reports are welcome in [Issues](https://github.com/rdpharr/wordfront/issues), and questions,
+ideas and high scores in [Discussions](https://github.com/rdpharr/wordfront/discussions).
 
 ## Support
 

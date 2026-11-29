@@ -92,8 +92,16 @@ Getting Wordfront ready to publish. Decided 2026-11-26.
 - [x] `CHANGELOG.md`; bug and idea issue forms (blank issues stay on for the in-game
       "Report a bug" link).
 - [x] Repo description, website and topics.
-- [ ] Social preview: `docs/images/social-preview.png` (1280×640) is made; GitHub has no
-      API for it, so upload it under Settings → General → Social preview.
+- [x] Social preview: `docs/images/social-preview.png` (1280×640), uploaded under
+      Settings → General → Social preview.
+- [x] Discoverability (1.1.1): the web version's `index.html` has a real title and
+      description, Open Graph and Twitter card tags (`public/og-image.jpg`, a JPEG copy of
+      the social preview), a canonical URL and VideoGame structured data;
+      `public/manifest.webmanifest` and `public/sitemap.xml`. No `robots.txt`: crawlers only
+      read it at the host root (`rdpharr.github.io/robots.txt`), which this repo doesn't own.
+      Discussions are on. Next, by hand: register the site in Google Search Console and
+      Bing Webmaster Tools and submit the sitemap; list the game on itch.io and the other
+      sites in `docs/promotion.md`.
 
 ## Phase 5: Test and release
 
