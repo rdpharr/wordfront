@@ -6,6 +6,13 @@ All notable changes to Wordfront. The format follows
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-04
+
+### Changed
+
+- How to play is down to three lines: type a word to shoot it, Backspace to switch words,
+  and Enter for an airstrike.
+
 ## [1.1.1] - 2026-11-29
 
 ### Added
@@ -82,7 +89,8 @@ The first public release.
 
 - Code under MIT; art and music CC0; the word list CC BY-SA 4.0.
 
-[Unreleased]: https://github.com/rdpharr/wordfront/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/rdpharr/wordfront/compare/v1.1.2...HEAD
+[1.1.2]: https://github.com/rdpharr/wordfront/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/rdpharr/wordfront/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/rdpharr/wordfront/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/rdpharr/wordfront/compare/v0.9.1...v1.0.0
