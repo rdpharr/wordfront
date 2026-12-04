@@ -45,8 +45,8 @@ browser, or you can install the offline version on Windows, macOS or Linux.
 | <kbd>Esc</kbd> | pause |
 | <kbd>F11</kbd> | fullscreen |
 
-The game has a full **How to play** screen on the title, pause and game-over screens, and
-charts your runs over time.
+**How to play** is on the title, pause and game-over screens, and the game charts your runs
+over time.
 
 ## The offline version
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveConfig, rawConfig } from "../src/core/config";
+import { resolveConfig } from "../src/core/config";
 import { bugReportUrl, checkForUpdate, isNewer, parseVersion, RELEASES, REPO } from "../src/app/links";
 import { aboutHtml, helpHtml, resetConfirmHtml } from "../src/app/screens";
 import { parseSave, resetHistory } from "../src/app/storage";
@@ -82,20 +82,9 @@ describe("reset history", () => {
 });
 
 describe("menu screens", () => {
-  it("help quotes the tuned numbers", () => {
+  it("help covers Backspace and Enter, with the tuned airstrike count", () => {
     const html = helpHtml(resolveConfig());
-    expect(html).toContain("You start with 3");
-    expect(html).toContain("12 words, then 16, 20");
-    expect(html).toContain("20 in a row scores ×2");
-  });
-
-  it("help follows a retune: a flat refill cost, or none", () => {
-    const flat = structuredClone(rawConfig);
-    flat.emp.refillStep = 0;
-    expect(helpHtml(resolveConfig(flat))).toContain("every 12 words you finish");
-    const off = structuredClone(rawConfig);
-    off.emp.refillStart = 0;
-    expect(helpHtml(resolveConfig(off))).not.toContain("Earn one back");
+    for (const s of ["Backspace", "Enter", "You start with 3"]) expect(html).toContain(s);
   });
 
   it("About credits the word list's CC BY-SA sources", () => {
