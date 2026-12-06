@@ -99,9 +99,11 @@ Getting Wordfront ready to publish. Decided 2026-11-26.
       the social preview), a canonical URL and VideoGame structured data;
       `public/manifest.webmanifest` and `public/sitemap.xml`. No `robots.txt`: crawlers only
       read it at the host root (`rdpharr.github.io/robots.txt`), which this repo doesn't own.
-      Discussions are on. Next, by hand: register the site in Google Search Console and
-      Bing Webmaster Tools and submit the sitemap; list the game on itch.io and the other
-      sites in `docs/promotion.md`.
+      Discussions are on.
+- [x] Google Search Console: URL-prefix property `https://rdpharr.github.io/wordfront/`,
+      verified by the `google-site-verification` meta tag in `index.html` (keep it there, or
+      the property loses verification). Next: Bing Webmaster Tools, then itch.io and the
+      other sites in `docs/promotion.md`.
 
 ## Phase 5: Test and release
 
