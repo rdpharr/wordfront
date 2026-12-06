@@ -8,3 +8,6 @@ src-tauri/gen/
 dist-pages/
 playtest-data/
 __pycache__/
+
+# itch.io upload builds (docs/promotion.md)
+/itch/

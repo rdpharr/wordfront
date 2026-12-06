@@ -102,8 +102,16 @@ Getting Wordfront ready to publish. Decided 2026-11-26.
       Discussions are on.
 - [x] Google Search Console: URL-prefix property `https://rdpharr.github.io/wordfront/`,
       verified by the `google-site-verification` meta tag in `index.html` (keep it there, or
-      the property loses verification). Next: Bing Webmaster Tools, then itch.io and the
-      other sites in `docs/promotion.md`.
+      the property loses verification).
+- [x] Bing Webmaster Tools: imported from Search Console (2026-12-06); Bing read the sitemap.
+- [x] itch.io: <https://rdpharr.itch.io/wordfront>, public since 2026-12-06. HTML project,
+      no payments, 450×800 embed with a fullscreen button, AI disclosure for graphics, sounds
+      and code. To update it, build with relative paths and upload a new zip (see
+      `docs/promotion.md`).
+- [x] Open Source Game List: pull request Trilarion/opensourcegames#521 adds
+      `entries/wordfront.md`.
+- [ ] awesome-open-source-games: needs 40 stars and a repo over 30 days old; try after
+      2026-12-27. Then Reddit, Show HN and AlternativeTo (`docs/promotion.md`).
 
 ## Phase 5: Test and release
 

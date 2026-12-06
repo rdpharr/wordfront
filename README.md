@@ -11,6 +11,8 @@
   <a href="https://rdpharr.github.io/wordfront/"><b>▶ Play in your browser</b></a>
   &nbsp;·&nbsp;
   <a href="https://github.com/rdpharr/wordfront/releases/latest">Download the offline version</a>
+  &nbsp;·&nbsp;
+  <a href="https://rdpharr.itch.io/wordfront">itch.io</a>
 </p>
 
 <p align="center">
