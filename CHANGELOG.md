@@ -6,6 +6,22 @@ All notable changes to Wordfront. The format follows
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-09
+
+### Added
+
+- Wordfront learns which letter pairs and words trip you up: the pairs you slip on or type
+  slowly, and the words you miss, nearly let through, switch away from or get overrun by.
+  It mixes them into the early waves, while there's still time to practise them, and
+  drops a word once you've typed it cleanly a few times.
+- The further you usually get, the more early waves get practice words, and the more of
+  each wave they make up.
+- The game-over screen lists your tricky letter pairs and how many practice words came up.
+
+### Changed
+
+- Resetting run history also erases what the game has learned about your typing.
+
 ## [1.1.2] - 2026-12-04
 
 ### Changed
@@ -89,7 +105,8 @@ The first public release.
 
 - Code under MIT; art and music CC0; the word list CC BY-SA 4.0.
 
-[Unreleased]: https://github.com/rdpharr/wordfront/compare/v1.1.2...HEAD
+[Unreleased]: https://github.com/rdpharr/wordfront/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/rdpharr/wordfront/compare/v1.1.2...v1.2.0
 [1.1.2]: https://github.com/rdpharr/wordfront/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/rdpharr/wordfront/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/rdpharr/wordfront/compare/v1.0.0...v1.1.0
