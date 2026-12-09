@@ -17,6 +17,8 @@ All notable changes to Wordfront. The format follows
 - The further you usually get, the more early waves get practice words, and the more of
   each wave they make up.
 - The game-over screen lists your tricky letter pairs and how many practice words came up.
+- If you usually get far, the early waves start with harder words: a player who usually
+  reaches wave 15 starts on wave 6's words. Enemy numbers and speeds don't change.
 
 ### Changed
 

@@ -4,7 +4,8 @@ import type { WordBank } from "./words";
 
 /**
  * What the game learns about one player's typing, and the practice words it
- * slips into the early waves because of it.
+ * slips into the early waves because of it. The plan also gives experienced
+ * players harder words in the early waves (difficultyFloor), from their history alone.
  *
  * Learning happens outside the sim, from the events it already sends: a
  * ProfileLearner watches a run and updates the TypingProfile when the run is
@@ -31,6 +32,12 @@ export interface TypingProfile {
 
 /** Words to practise and how strongly, plus which waves get them and how many. */
 export interface PracticePlan {
+  /**
+   * Early waves draw words at least as hard as this wave's (1: no head start), so a
+   * player who usually gets far doesn't start on the easiest words. Only the words
+   * change: enemy counts and speeds still follow the actual wave.
+   */
+  difficultyFloor: number;
   /** last wave with practice words (0: none) */
   windowEnd: number;
   /** share of wave 1's words that are practice words; fades evenly to none after windowEnd */
@@ -39,7 +46,7 @@ export interface PracticePlan {
   words: [string, number][];
 }
 
-export const NO_PRACTICE: PracticePlan = { windowEnd: 0, start: 0, words: [] };
+export const NO_PRACTICE: PracticePlan = { difficultyFloor: 1, windowEnd: 0, start: 0, words: [] };
 
 export const emptyProfile = (): TypingProfile => ({ pairs: {}, words: {}, runs: 0 });
 
@@ -80,11 +87,13 @@ export function cleanProfile(raw: unknown): TypingProfile | null {
 export function cleanPlan(raw: unknown): PracticePlan {
   if (!raw || typeof raw !== "object") return NO_PRACTICE;
   const r = raw as Partial<Record<keyof PracticePlan, unknown>>;
-  if (!fin(r.windowEnd) || !fin(r.start) || !Array.isArray(r.words)) return NO_PRACTICE;
+  // logs from before the head start had none
+  const difficultyFloor = fin(r.difficultyFloor) && r.difficultyFloor >= 1 ? Math.floor(r.difficultyFloor) : 1;
+  if (!fin(r.windowEnd) || !fin(r.start) || !Array.isArray(r.words)) return { ...NO_PRACTICE, difficultyFloor };
   const words = r.words.filter(
     (w): w is [string, number] => Array.isArray(w) && typeof w[0] === "string" && WORD_RE.test(w[0]) && fin(w[1]) && w[1] > 0,
   );
-  return { windowEnd: r.windowEnd, start: r.start, words: words.map(([w, x]) => [w, x]) };
+  return { difficultyFloor, windowEnd: r.windowEnd, start: r.start, words: words.map(([w, x]) => [w, x]) };
 }
 
 // ------------------------------------------------------------- pair difficulty
@@ -162,12 +171,23 @@ export function practiceWindow(waves: readonly number[], t: PracticeTunables): {
   return { windowEnd, start: round3(t.startMin + (t.startMax - t.startMin) * k) };
 }
 
+/**
+ * The wave whose word difficulty the early waves start at: round(difficultyShare x
+ * usual reach), at most difficultyMax; 1 (no head start) with too few runs.
+ */
+export function difficultyFloor(waves: readonly number[], t: PracticeTunables): number {
+  const reach = usualReach(waves, t);
+  if (reach === null) return 1;
+  return Math.min(t.difficultyMax, Math.max(1, Math.round(t.difficultyShare * reach)));
+}
+
 const round3 = (x: number) => Math.round(x * 1000) / 1000;
 
 /**
- * The practice words for the next run: trouble words due for review (level 0
+ * The plan for the next run. Practice words: trouble words due for review (level 0
  * weighs most) and unseen words built on the player's weakest pairs, the latter
- * newWordShare of the total weight. Empty for a player the game knows nothing about.
+ * newWordShare of the total weight; none for a player the game knows nothing about.
+ * The word-difficulty head start comes from the history alone.
  */
 export function buildPlan(
   p: TypingProfile,
@@ -201,14 +221,15 @@ export function buildPlan(
     }
   }
 
-  if (!review.length && !fresh.length) return NO_PRACTICE;
+  const floor = difficultyFloor(waves, t);
+  if (!review.length && !fresh.length) return { ...NO_PRACTICE, difficultyFloor: floor };
   const share = !review.length ? 1 : !fresh.length ? 0 : t.newWordShare;
   const norm = (list: [string, number][], mass: number): [string, number][] => {
     const total = list.reduce((a, [, x]) => a + x, 0);
     return list.map(([w, x]) => [w, round3((x / total) * mass * 100)] as [string, number]).filter(([, x]) => x > 0);
   };
   const { windowEnd, start } = practiceWindow(waves, t);
-  return { windowEnd, start, words: [...norm(review, 1 - share), ...norm(fresh, share)] };
+  return { difficultyFloor: floor, windowEnd, start, words: [...norm(review, 1 - share), ...norm(fresh, share)] };
 }
 
 // ------------------------------------------------------------- learning

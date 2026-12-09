@@ -504,7 +504,8 @@ export class Sim {
   /** The difficulty slice this wave's `kind` draws from; easyMix of the time, the easy slice instead. */
   private bandFor(kind: EnemyKind): Band | undefined {
     const d = this.cfg.difficulty;
-    const band = difficultyBand(this.wave, kind, d);
+    // the plan's head start: early waves use a later wave's words, never an easier one
+    const band = difficultyBand(Math.max(this.wave, this.practice.difficultyFloor), kind, d);
     if (!band) return undefined;
     return d.easyMix > 0 && this.rng.next() < d.easyMix ? d.easyBand : band;
   }

@@ -8,6 +8,7 @@ import {
   NO_PRACTICE,
   practiceShare,
   practiceWindow,
+  difficultyFloor,
   ProfileLearner,
   weakPairs,
   type PracticePlan,
@@ -55,7 +56,7 @@ describe("practice window", () => {
   });
 
   it("fades the share evenly to nothing after the window", () => {
-    const plan: PracticePlan = { windowEnd: 4, start: 0.28, words: [["word", 1]] };
+    const plan: PracticePlan = { difficultyFloor: 1, windowEnd: 4, start: 0.28, words: [["word", 1]] };
     expect([1, 2, 3, 4, 5].map((n) => +practiceShare(n, plan).toFixed(3))).toEqual([0.28, 0.21, 0.14, 0.07, 0]);
     expect(practiceShare(1, { ...plan, words: [] })).toBe(0);
     expect(practiceShare(1, NO_PRACTICE)).toBe(0);
@@ -70,6 +71,46 @@ function oneWord(word: string, learner: ProfileLearner) {
   learner.observe(s.step());
   return s;
 }
+
+describe("word difficulty head start", () => {
+  it.each([
+    [3, 1],
+    [5, 2],
+    [7, 3],
+    [10, 4],
+    [15, 6],
+    [20, 8],
+    [25, 10],
+    [40, 10],
+  ])("a player who usually reaches wave %i gets wave %i's words from the start", (reach, floor) => {
+    expect(difficultyFloor(tenRuns(reach), T)).toBe(floor);
+  });
+
+  it("gives no head start with too few runs", () => {
+    expect(difficultyFloor(runs(20, 20), T)).toBe(1);
+  });
+
+  const headStart = (floor: number): PracticePlan => ({ ...NO_PRACTICE, difficultyFloor: floor });
+
+  it("draws harder words on wave 1, with the same enemies at the same speeds", () => {
+    const easy = new Sim(cfg, bank, 21);
+    const hard = new Sim(cfg, bank, 21, headStart(8));
+    const a = spawns(stepN(easy, 2400)).filter((e) => e.kind === "mine");
+    const b = spawns(stepN(hard, 2400)).filter((e) => e.kind === "mine");
+    const mean = (xs: number[]) => xs.reduce((x, y) => x + y, 0) / xs.length;
+    expect(mean(b.map((e) => e.difficulty))).toBeGreaterThan(mean(a.map((e) => e.difficulty)));
+    expect(hard.queue.length + b.length).toBe(easy.queue.length + a.length);
+    expect(b[0]!.speed).toBe(a[0]!.speed);
+  });
+
+  it("stops mattering once the waves catch up", () => {
+    const a = new Sim(cfg, bank, 4);
+    const b = new Sim(cfg, bank, 4, headStart(5));
+    a.jumpToWave(6);
+    b.jumpToWave(6);
+    expect(spawns(stepN(b, 900))).toEqual(spawns(stepN(a, 900)));
+  });
+});
 
 describe("learning", () => {
   it("counts slips against the pair they broke, and ignores first letters", () => {
@@ -188,8 +229,9 @@ function weakCe(): TypingProfile {
 }
 
 describe("plans", () => {
-  it("a player the game knows nothing about gets no practice words", () => {
-    expect(buildPlan(emptyProfile(), bank, tenRuns(15), T, JAM)).toEqual(NO_PRACTICE);
+  it("a player the game knows nothing about gets no practice words, but still a head start", () => {
+    expect(buildPlan(emptyProfile(), bank, [], T, JAM)).toEqual(NO_PRACTICE);
+    expect(buildPlan(emptyProfile(), bank, tenRuns(15), T, JAM)).toEqual({ ...NO_PRACTICE, difficultyFloor: 6 });
   });
 
   it("finds weak pairs only once they have enough data", () => {
@@ -205,6 +247,7 @@ describe("plans", () => {
     p.words.notaword = [0, 0]; // not in the word list any more: skipped
     const plan = buildPlan(p, bank, tenRuns(15), T, JAM);
     expect(plan.windowEnd).toBe(8);
+    expect(plan.difficultyFloor).toBe(6);
     expect(plan.start).toBe(0.417);
     const words = new Map(plan.words);
     expect(words.get("quiz")).toBeCloseTo(100 * (1 - T.newWordShare), 1);
@@ -217,7 +260,7 @@ describe("plans", () => {
 });
 
 describe("practice words in play", () => {
-  const plan = (words: [string, number][], windowEnd = 4, start = 1): PracticePlan => ({ windowEnd, start, words });
+  const plan = (words: [string, number][], windowEnd = 4, start = 1): PracticePlan => ({ difficultyFloor: 1, windowEnd, start, words });
 
   it("with no plan, runs play exactly as they did before practice words", () => {
     const a = runBot(new Sim(cfg, bank, 7), 12, 6000);
@@ -280,6 +323,8 @@ describe("practice words in play", () => {
 
   it("a log from before practice words replays with no plan and no warning", async () => {
     expect(cleanPlan(undefined)).toEqual(NO_PRACTICE);
+    // a log from before the head start: none
+    expect(cleanPlan({ windowEnd: 4, start: 0.3, words: [] }).difficultyFloor).toBe(1);
     expect(cleanPlan({ windowEnd: 4, start: 0.3, words: [["Ab C", 1], ["quiz", 1]] }).words).toEqual([["quiz", 1]]);
     const sim = new Sim(cfg, bank, 5);
     const files = new Map<string, string>();
