@@ -48,7 +48,9 @@ browser, or you can install the offline version on Windows, macOS or Linux.
 | <kbd>F11</kbd> | fullscreen |
 
 **How to play** is on the title, pause and game-over screens, and the game charts your runs
-over time.
+over time. It also learns which letter pairs and words trip you up and mixes them into the
+early waves, while there's still time to practise them; the further you usually get, the
+more of the early waves it uses.
 
 ## The offline version
 

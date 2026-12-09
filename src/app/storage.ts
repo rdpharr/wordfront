@@ -1,3 +1,5 @@
+import { cleanProfile, type TypingProfile } from "../core/profile";
+
 /**
  * Settings and run history, kept in save.json in the app data folder (see
  * platform.ts for where that is in each build).
@@ -35,6 +37,8 @@ export interface SaveData {
   logsImported?: boolean;
   /** set once the player has seen How to play (it opens by itself on the first launch) */
   helpSeen?: boolean;
+  /** what the game has learned about the player's typing (core/profile.ts) */
+  profile?: TypingProfile;
 }
 
 /** The measures the history charts track; higher is better for each. */
@@ -95,12 +99,14 @@ export function parseSave(raw: string | null): SaveData {
   try {
     if (raw) {
       const d = JSON.parse(raw) as Partial<SaveData> & { scores?: unknown };
+      const profile = cleanProfile(d.profile);
       return {
         version: 1,
         settings: { ...DEFAULT_SETTINGS, ...(d.settings ?? {}) },
         history: parseHistory(d),
         ...(d.logsImported === true ? { logsImported: true } : {}),
         ...(d.helpSeen === true ? { helpSeen: true } : {}),
+        ...(profile ? { profile } : {}),
       };
     }
   } catch {
@@ -210,11 +216,13 @@ export function mergeRuns(history: readonly RunRecord[], extra: readonly RunReco
 }
 
 /**
- * The save with its run history erased. The gameplay logs stay on disk, so this keeps
- * logsImported set: otherwise the next launch would rebuild the history from them.
+ * The save with its run history, and what the game learned about the player's typing,
+ * erased. The gameplay logs stay on disk, so this keeps logsImported set: otherwise the
+ * next launch would rebuild the history from them.
  */
 export function resetHistory(d: SaveData): SaveData {
-  return { ...d, history: [], logsImported: true };
+  const { profile: _erased, ...rest } = d;
+  return { ...rest, history: [], logsImported: true };
 }
 
 /** Append a finished run, keeping the newest MAX_HISTORY. */

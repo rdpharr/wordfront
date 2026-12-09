@@ -74,6 +74,8 @@ export interface Tunables {
   difficultyBonus: number;
   multiplierSteps: { streak: number; multiplier: number }[];
   closeCallDistance: number;
+  /** how practice plans are built (profile.ts); the sim itself only sees the plan */
+  practice: RawConfig["practice"];
 }
 
 export function resolveConfig(c: RawConfig = raw): Tunables {
@@ -157,6 +159,7 @@ export function resolveConfig(c: RawConfig = raw): Tunables {
     difficultyBonus: c.scoring.difficultyBonus,
     multiplierSteps: [...c.scoring.multiplierSteps].sort((a, b) => a.streak - b.streak),
     closeCallDistance: c.logging.closeCallDistance,
+    practice: c.practice,
   };
 }
 

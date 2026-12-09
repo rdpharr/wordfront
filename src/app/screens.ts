@@ -46,7 +46,7 @@ export function aboutHtml(version: string, platform: Platform): string {
 
 export function resetConfirmHtml(runs: number, keepsLogs: boolean): string {
   return `<h2>Erase run history?</h2>
-    <p>This deletes all ${runs} run${runs === 1 ? "" : "s"} from your history and charts. It can't be undone.</p>
+    <p>This deletes all ${runs} run${runs === 1 ? "" : "s"} from your history and charts, and the letter pairs and words the game has learned you find tricky. It can't be undone.</p>
     ${keepsLogs ? `<p class="muted">Your gameplay logs are kept.</p>` : ""}
     <button data-act="back">Cancel</button>
     <button data-act="reset-yes" class="danger">Erase history</button>`;

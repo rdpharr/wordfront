@@ -84,6 +84,8 @@ export type SimEvent = Base &
         y: number;
         speed: number;
         parent: number | null;
+        /** the word came from the practice plan (profile.ts) */
+        practice?: true;
       }
     | { type: "lock"; id: number; candidates: number; distance: number; msSinceSpawn: number }
     | {

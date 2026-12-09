@@ -1,4 +1,5 @@
 import { rawConfig, resolveConfig, type RawConfig } from "./config";
+import { cleanPlan } from "./profile";
 import { decodeInputs, wordsHash, type LogRecord } from "./runlog";
 import { Sim } from "./sim";
 import type { SimInput } from "./types";
@@ -53,7 +54,8 @@ export function replayRun(records: readonly LogRecord[], words: WordBank, wordLi
       `this run was recorded under older game rules (no ${missing.join(", ")}); current values were filled in, so the replay will likely differ`,
     );
   }
-  const sim = new Sim(resolveConfig(tunables), words, start.seed as number);
+  // a log from before practice words has no plan: those runs had none
+  const sim = new Sim(resolveConfig(tunables), words, start.seed as number, cleanPlan(start.practice));
   const lastStep = end.step as number;
   while (sim.phase !== "over" && sim.stepCount < lastStep) {
     sim.step(inputs.get(sim.stepCount + 1) ?? []);
@@ -84,6 +86,11 @@ function fillMissing(logged: Record<string, unknown>, current: object, at: strin
   const out: Record<string, unknown> = { ...logged };
   for (const [k, v] of Object.entries(current)) {
     if (k.startsWith("_")) continue;
+    if (!at && k === "practice" && !(k in out)) {
+      // only builds the plan, and the plan is in the log: nothing to warn about
+      out[k] = v;
+      continue;
+    }
     const path = at ? `${at}.${k}` : k;
     if (!(k in out)) {
       out[k] = v;

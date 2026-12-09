@@ -33,6 +33,37 @@ export class WordBank {
     return this.byLen.get(len) ?? [];
   }
 
+  has(word: string): boolean {
+    return this.factors.has(word);
+  }
+
+  /**
+   * Pick from `[word, weight]` entries whose length is in [lo, hi], by weight:
+   * preferably one unused this wave whose first letter isn't in `takenFirsts`,
+   * else one unused this wave. Null when every candidate was used this wave.
+   * Draws one number from `rng` when there is a candidate, none otherwise.
+   */
+  pickWeighted(
+    rng: Rng,
+    entries: readonly (readonly [string, number])[],
+    lo: number,
+    hi: number,
+    takenFirsts: ReadonlySet<string>,
+    usedThisWave: ReadonlySet<string>,
+  ): string | null {
+    const unused = entries.filter(([w]) => w.length >= lo && w.length <= hi && !usedThisWave.has(w));
+    const free = unused.filter(([w]) => !takenFirsts.has(w[0]!));
+    const pool = free.length ? free : unused;
+    if (!pool.length) return null;
+    const total = pool.reduce((a, [, x]) => a + x, 0);
+    let r = rng.next() * total;
+    for (const [w, x] of pool) {
+      r -= x;
+      if (r < 0) return w;
+    }
+    return pool[pool.length - 1]![0];
+  }
+
   lengths(): number[] {
     return [...this.byLen.keys()].sort((a, b) => a - b);
   }

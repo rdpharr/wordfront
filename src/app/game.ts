@@ -1,5 +1,6 @@
 import pkg from "../../package.json";
 import { configHash, rawConfig, resolveConfig } from "../core/config";
+import { buildPlan, cleanProfile, emptyProfile, ProfileLearner, weakPairs } from "../core/profile";
 import { RunLogger, wordsHash } from "../core/runlog";
 import { Sim } from "../core/sim";
 import type { SimEvent, SimInput } from "../core/types";
@@ -49,6 +50,8 @@ export class App {
   private data: SaveData = parseSave(null);
   private saver = new Saver((json) => this.platform.writeSave(json));
   private logger: RunLogger | null = null;
+  /** learns from the current run; folded into the save when the run ends */
+  private learner: ProfileLearner | null = null;
   private renderer: Renderer | null = null;
   private audio = new Audio(() => this.data.settings);
   sim: Sim | null = null;
@@ -111,8 +114,13 @@ export class App {
     });
     window.addEventListener("contextmenu", (e) => e.preventDefault());
     // closing the window mid-run still finishes its log
-    window.addEventListener("pagehide", () => this.logger?.endNow("quit"));
+    // and keeps what it taught (the browser's save is written before this returns)
+    window.addEventListener("pagehide", () => {
+      this.logger?.endNow("quit");
+      if (this.learnFromRun()) void this.saver.save(this.data);
+    });
     this.platform.onCloseRequested(async () => {
+      if (this.learnFromRun()) void this.saver.save(this.data);
       await this.logger?.end("quit");
       await this.saver.idle();
     });
@@ -154,6 +162,7 @@ export class App {
         this.acc -= cfg.dt;
         this.logger?.inputs(inputs);
         this.logger?.events(evs);
+        this.learner?.observe(evs);
         this.handle(evs);
         if (sim.phase === "over") {
           void this.logger?.end("death");
@@ -276,7 +285,12 @@ export class App {
     }
     this.audio.unlock();
     const seed = (Math.random() * 2 ** 32) >>> 0;
-    this.sim = new Sim(cfg, bank, seed);
+    // the learner works on a copy, so a run that never finishes leaves the save alone
+    const profile = cleanProfile(this.data.profile) ?? emptyProfile();
+    const jamMs = cfg.jamSeconds * 1000;
+    const waves = this.data.history.map((r) => r.wave);
+    this.sim = new Sim(cfg, bank, seed, buildPlan(profile, bank, waves, cfg.practice, jamMs));
+    this.learner = new ProfileLearner(profile, cfg.practice);
     this.logger = null;
     if (this.data.settings.logging) {
       const p = this.platform;
@@ -335,9 +349,19 @@ export class App {
     }
   }
 
+  /** Fold what the run taught into the save; true if there was anything to keep. */
+  private learnFromRun(): boolean {
+    const l = this.learner;
+    this.learner = null;
+    if (!l?.finish()) return false;
+    this.data.profile = l.profile;
+    return true;
+  }
+
   private showTitle(): void {
     if (this.logger && !this.logger.isEnded) void this.logger.end("quit");
     this.logger = null;
+    if (this.learnFromRun()) void this.saver.save(this.data); // quitting mid-run still teaches
     this.state = "title";
     this.sim = null;
     this.audio.duck(false);
@@ -375,7 +399,7 @@ export class App {
        ${check("screenShake", "Screen shake")}
        ${local ? check("logging", "Keep gameplay logs") : ""}
        ${local ? check("checkUpdates", "Check for updates") : ""}
-       ${this.data.history.length ? `<button data-act="reset" class="secondary">Reset run history…</button>` : ""}
+       ${this.data.history.length || this.data.profile ? `<button data-act="reset" class="secondary">Reset run history…</button>` : ""}
        ${note ? `<p class="muted">${esc(note)}</p>` : ""}
        <button data-act="back">Back</button>`,
     );
@@ -504,11 +528,17 @@ export class App {
       longestStreak: sc.longestStreak,
     };
     const records = newRecords(this.data.history, run);
+    const learner = this.learner;
+    let changed = this.learnFromRun();
     // a run where nothing was typed (100% "accuracy" on no keys) would only skew the charts
     if (sc.correct > 0) {
       this.data.history = addRun(this.data.history, run);
-      void this.saver.save(this.data);
+      changed = true;
     }
+    if (changed) void this.saver.save(this.data);
+    const tricky = this.data.profile ? weakPairs(this.data.profile, cfg.practice, cfg.jamSeconds * 1000, 3) : [];
+    const practised = learner?.practised.size ?? 0;
+    const mastered = learner?.mastered.length ?? 0;
     const rec = (k: RecordKey) => (records.includes(k) ? ` class="me"` : "");
     const html = `<h2>Overrun!</h2>
        ${records.length ? `<div class="badge">New record: ${records.map((k) => RECORD_NAME[k]).join(", ")}</div>` : ""}
@@ -520,6 +550,16 @@ export class App {
          <tr><td>Most-missed letters</td><td class="num">${
            missed.length ? missed.map((m) => `${m.letter.toUpperCase()} ×${m.count}`).join(", ") : "none"
          }</td></tr>
+         ${
+           tricky.length
+             ? `<tr><td>Tricky letter pairs</td><td class="num">${tricky.map((t) => esc(t.pair.toUpperCase())).join(", ")}</td></tr>`
+             : ""
+         }
+         ${
+           practised
+             ? `<tr><td>Practice words</td><td class="num">${practised}${mastered ? ` (${mastered} mastered)` : ""}</td></tr>`
+             : ""
+         }
        </table>
        <button data-act="title">Back to title</button>
        <button data-act="help" class="secondary">How to play</button>`;

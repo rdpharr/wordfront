@@ -1,6 +1,7 @@
 import type { Tunables } from "./config";
 import { Rng } from "./rng";
 import { Scoring, accuracy } from "./scoring";
+import { NO_PRACTICE, practiceShare, type PracticePlan } from "./profile";
 import { chooseTarget, remaining } from "./targeting";
 import type { Bolt, Emp, Enemy, EnemyKind, Phase, SimEvent, SimInput } from "./types";
 import { composition, difficultyBand, fanCount as fanCountFor, spawnGap, spawnLps, speedFactor } from "./waves";
@@ -22,7 +23,7 @@ function angleDiff(a: number, b: number): number {
 
 /**
  * The whole game rules, with no rendering or DOM. Advance it with step(); it is
- * deterministic for a given seed, word bank, config and input sequence.
+ * deterministic for a given seed, word bank, config, practice plan and input sequence.
  */
 export class Sim {
   readonly rng: Rng;
@@ -72,6 +73,8 @@ export class Sim {
     readonly cfg: Tunables,
     readonly words: WordBank,
     readonly seed: number,
+    /** practice words for the early waves (profile.ts); none by default */
+    readonly practice: PracticePlan = NO_PRACTICE,
   ) {
     this.rng = new Rng(seed);
     this.scoring = new Scoring(cfg.multiplierSteps);
@@ -422,8 +425,10 @@ export class Sim {
     fixedWord?: string,
   ): Enemy {
     const t = this.cfg.enemies[kind];
+    const practiced = fixedWord === undefined ? this.practiceWord(kind) : null;
     const word =
       fixedWord ??
+      practiced ??
       this.words.pick(
         this.rng,
         t.len[0],
@@ -467,8 +472,33 @@ export class Sim {
       spawnMs: this.tMs,
     };
     this.enemies.push(e);
-    this.emit({ type: "spawn", id: e.id, kind, word, difficulty: this.words.factor(word), x, y, speed: e.speed, parent });
+    this.emit({
+      type: "spawn",
+      id: e.id,
+      kind,
+      word,
+      difficulty: this.words.factor(word),
+      x,
+      y,
+      speed: e.speed,
+      parent,
+      ...(practiced !== null ? { practice: true as const } : {}),
+    });
     return e;
+  }
+
+  /**
+   * A practice word for this enemy, practiceShare of the time on the plan's early
+   * waves; null otherwise, or when the plan has no unused word of the right length.
+   * With no plan (or past its waves) this draws nothing from the rng, so runs
+   * without practice words play exactly as they did before them.
+   */
+  private practiceWord(kind: EnemyKind): string | null {
+    if (kind === "bullet") return null;
+    const share = practiceShare(this.wave, this.practice);
+    if (share <= 0 || this.rng.next() >= share) return null;
+    const [lo, hi] = this.cfg.enemies[kind].len;
+    return this.words.pickWeighted(this.rng, this.practice.words, lo, hi, this.takenFirsts(), this.usedWords);
   }
 
   /** The difficulty slice this wave's `kind` draws from; easyMix of the time, the easy slice instead. */

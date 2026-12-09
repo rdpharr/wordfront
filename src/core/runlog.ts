@@ -75,6 +75,7 @@ export class RunLogger {
       config_hash: info.configHash,
       words_hash: info.wordsHash,
       seed: sim.seed,
+      practice: sim.practice,
       started_at: now.toISOString(),
       tunables: info.tunables,
     });
