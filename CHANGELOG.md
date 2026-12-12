@@ -6,6 +6,23 @@ All notable changes to Wordfront. The format follows
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-12
+
+### Changed
+
+- Waves where you call an airstrike no longer add words to your practice list: those
+  misses are about being overrun, not about the words.
+- The practice list keeps your 40 most recent trouble words instead of 150, so each one
+  comes back every few runs. When it's full, the words you haven't seen longest go first;
+  words you're getting better at stay until you've mastered them.
+- Practice slots favour your own missed words over new words built on your tricky
+  letter pairs (three quarters instead of three fifths).
+- Typing a word slowly no longer adds it to the list by itself; slow letter pairs
+  still count toward your tricky pairs.
+
+### Fixed
+
+- A practice word you typed cleanly but slowly could never move up from the bottom level.
 ## [1.2.0] - 2026-12-09
 
 ### Added
@@ -107,7 +124,8 @@ The first public release.
 
 - Code under MIT; art and music CC0; the word list CC BY-SA 4.0.
 
-[Unreleased]: https://github.com/rdpharr/wordfront/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/rdpharr/wordfront/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/rdpharr/wordfront/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/rdpharr/wordfront/compare/v1.1.2...v1.2.0
 [1.1.2]: https://github.com/rdpharr/wordfront/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/rdpharr/wordfront/compare/v1.1.0...v1.1.1
