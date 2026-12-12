@@ -1,6 +1,6 @@
 import pkg from "../../package.json";
 import { configHash, rawConfig, resolveConfig } from "../core/config";
-import { buildPlan, cleanProfile, emptyProfile, ProfileLearner, weakPairs } from "../core/profile";
+import { buildPlan, cleanProfile, emptyProfile, ProfileLearner, trimWords, weakPairs } from "../core/profile";
 import { RunLogger, wordsHash } from "../core/runlog";
 import { Sim } from "../core/sim";
 import type { SimEvent, SimInput } from "../core/types";
@@ -287,6 +287,7 @@ export class App {
     const seed = (Math.random() * 2 ** 32) >>> 0;
     // the learner works on a copy, so a run that never finishes leaves the save alone
     const profile = cleanProfile(this.data.profile) ?? emptyProfile();
+    trimWords(profile, cfg.practice); // a save from 1.2.0 can hold more words than the list now keeps
     const jamMs = cfg.jamSeconds * 1000;
     const waves = this.data.history.map((r) => r.wave);
     this.sim = new Sim(cfg, bank, seed, buildPlan(profile, bank, waves, cfg.practice, jamMs));

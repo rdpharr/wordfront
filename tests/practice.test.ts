@@ -10,6 +10,7 @@ import {
   practiceWindow,
   difficultyFloor,
   ProfileLearner,
+  trimWords,
   weakPairs,
   type PracticePlan,
   type TypingProfile,
@@ -112,6 +113,101 @@ describe("word difficulty head start", () => {
   });
 });
 
+/** Hand-made events, so a test can say exactly what happened in which wave. */
+function events() {
+  let id = 0;
+  let t = 0;
+  const out: SimEvent[] = [];
+  const at = (wave: number) => ({ t: (t += 100), wave });
+  const api = {
+    out,
+    word(word: string, wave: number, opts: { misses?: number; gapMs?: number } = {}) {
+      const eid = ++id;
+      out.push({ ...at(wave), type: "spawn", id: eid, kind: "mine", word, difficulty: 1, x: 0, y: 0, speed: 1, parent: null });
+      for (let i = 0; i < word.length; i++) {
+        if (i === 1 && opts.misses) {
+          for (let m = 0; m < opts.misses; m++)
+            out.push({ ...at(wave), type: "key", char: "#", expected: word[1]!, correct: false, id: eid, msSincePrev: 200, step: 0, multiplier: 1 });
+        }
+        const gap = i === 0 ? null : opts.misses && i === 1 ? 700 : (opts.gapMs ?? 200);
+        out.push({ ...at(wave), type: "key", char: word[i]!, expected: word[i]!, correct: true, id: eid, msSincePrev: gap, step: 0, multiplier: 1 });
+      }
+      out.push({ ...at(wave), type: "kill", id: eid, kind: "mine", cause: "typed", bonus: 0, msAlive: 1000, distance: 300, misses: opts.misses ?? 0, x: 0, y: 0 });
+      return api;
+    },
+    strike(wave: number) {
+      out.push({ ...at(wave), type: "emp_fire", left: 2 });
+      return api;
+    },
+    end(wave: number) {
+      out.push({ ...at(wave), type: "wave_end", duration: 1, accuracy: 1, misses: 0, peakEnemies: 1, closestApproach: null, airstrikesLeft: 3 });
+      return api;
+    },
+  };
+  return api;
+}
+
+describe("airstrike waves", () => {
+  it("add no trouble words, even ones missed before the strike", () => {
+    const p = emptyProfile();
+    const l = new ProfileLearner(p, T);
+    l.observe(events().word("rental", 1, { misses: 1 }).end(1).word("method", 2, { misses: 1 }).strike(2).end(2).out);
+    expect(p.words.rental?.[0]).toBe(0);
+    expect(p.words.method).toBeUndefined();
+  });
+
+  it("count a strike from its airstrike event too, as run logs record it", () => {
+    const p = emptyProfile();
+    const l = new ProfileLearner(p, T);
+    const ev = events().word("method", 2, { misses: 1 });
+    ev.out.push({ t: 5000, wave: 2, type: "airstrike", destroyed: 3, spared: 0, requeued: 3, toGo: 3, nearestBefore: 100 });
+    l.observe(ev.end(2).out);
+    expect(p.words.method).toBeUndefined();
+  });
+
+  it("don't list a word just for being slow or released", () => {
+    const p = emptyProfile();
+    p.pairs.th = [100, 2, 100 * 250, 100];
+    const l = new ProfileLearner(p, T);
+    l.observe(events().word("ivy", 1, { gapMs: 900 }).end(1).out);
+    expect(p.words.ivy).toBeUndefined();
+  });
+
+  it("don't move listed words down, but clean kills still move them up", () => {
+    const p = emptyProfile();
+    p.words.copper = [2, 0];
+    p.words.metal = [1, 0];
+    const l = new ProfileLearner(p, T);
+    l.observe(events().strike(3).word("copper", 3, { misses: 2 }).word("metal", 3).end(3).out);
+    expect(p.words.copper?.[0]).toBe(2);
+    expect(p.words.metal?.[0]).toBe(2);
+  });
+
+  it("don't list the word that overran the squad", () => {
+    const p = emptyProfile();
+    const l = new ProfileLearner(p, T);
+    const ev = events().strike(5);
+    ev.out.push({ t: 9000, wave: 5, type: "spawn", id: 99, kind: "mine", word: "zebra", difficulty: 1, x: 0, y: 0, speed: 1, parent: null });
+    ev.out.push({ t: 9100, wave: 5, type: "death", killerKind: "mine", killerWord: "zebra", lettersLeft: 5, enemiesOnScreen: 1 });
+    l.observe(ev.out);
+    expect(p.words.zebra).toBeUndefined();
+    // the same death without a strike lists it
+    const q = emptyProfile();
+    const m = new ProfileLearner(q, T);
+    m.observe(ev.out.filter((e) => e.type !== "emp_fire"));
+    expect(q.words.zebra?.[0]).toBe(0);
+  });
+
+  it("a wave cut short by quitting still settles when the run ends", () => {
+    const p = emptyProfile();
+    const l = new ProfileLearner(p, T);
+    l.observe(events().word("rental", 4, { misses: 1 }).out);
+    expect(p.words.rental).toBeUndefined();
+    l.finish();
+    expect(p.words.rental?.[0]).toBe(0);
+  });
+});
+
 describe("learning", () => {
   it("counts slips against the pair they broke, and ignores first letters", () => {
     const l = new ProfileLearner(emptyProfile(), T);
@@ -191,6 +287,19 @@ describe("learning", () => {
     expect(p.words.zebra?.[0]).toBe(0);
   });
 
+  it("moves a slow but clean level-0 word up to level 1, and no further", () => {
+    const p = emptyProfile();
+    p.pairs.th = [100, 2, 100 * 250, 100]; // average gap 250 ms
+    p.words.ivy = [0, 0];
+    p.words.jet = [3, 0];
+    const l = new ProfileLearner(p, T);
+    l.observe(events().word("ivy", 1, { gapMs: 900 }).word("jet", 1, { gapMs: 900 }).end(1).out);
+    expect(p.words.ivy?.[0]).toBe(1);
+    expect(p.words.jet?.[0]).toBe(1);
+    l.observe(events().word("ivy", 2, { gapMs: 900 }).end(2).out);
+    expect(p.words.ivy?.[0]).toBe(1);
+  });
+
   it("fades old pair data and counts the run; a run with no keys changes nothing", () => {
     const p = emptyProfile();
     p.pairs.th = [100, 10, 20000, 90];
@@ -207,16 +316,20 @@ describe("learning", () => {
     expect(p.pairs.th).toEqual([25, 2.5, 5000, 22.5]);
   });
 
-  it("keeps the word list to wordCap, dropping the best-known words first", () => {
+  it("keeps the word list to wordCap, dropping the words unchanged longest first", () => {
     const p = emptyProfile();
-    p.words.aa = [3, 0];
-    p.words.bb = [0, 0];
-    p.words.cc = [2, 5];
-    const l = new ProfileLearner(p, { ...T, wordCap: 2 });
-    const s = oneWord("dog", l);
-    l.observe(typeEach(s, "dog"));
-    l.finish();
-    expect(Object.keys(p.words).sort()).toEqual(["bb", "cc"]);
+    p.words.old0 = [0, 1];
+    p.words.new0 = [0, 9];
+    p.words.oldup = [2, 1];
+    p.words.mid1 = [1, 5];
+    trimWords(p, { ...T, wordCap: 2 });
+    // old0 and oldup are equally stale; oldup, nearer mastery, goes first, then old0
+    expect(Object.keys(p.words).sort()).toEqual(["mid1", "new0"]);
+    const q = emptyProfile();
+    q.words.a = [0, 2];
+    q.words.b = [3, 2];
+    trimWords(q, { ...T, wordCap: 1 });
+    expect(Object.keys(q.words)).toEqual(["a"]);
   });
 });
 

@@ -232,6 +232,21 @@ export function buildPlan(
   return { difficultyFloor: floor, windowEnd, start, words: [...norm(review, 1 - share), ...norm(fresh, share)] };
 }
 
+/**
+ * Keep the trouble list to wordCap words. The words that have gone longest without
+ * changing go first: a word that keeps coming up (missed, or moving up) stays, and
+ * this run's misses outlast words from earlier runs. Among equally old words the
+ * one nearest mastery goes first.
+ */
+export function trimWords(p: TypingProfile, t: PracticeTunables): void {
+  const words = Object.entries(p.words);
+  const excess = words.length - t.wordCap;
+  if (excess <= 0) return;
+  // least recently changed first, then highest level; the stable sort keeps file order among equals
+  words.sort((a, b) => a[1][1] - b[1][1] || b[1][0] - a[1][0]);
+  for (const [w] of words.slice(0, excess)) delete p.words[w];
+}
+
 // ------------------------------------------------------------- learning
 
 interface Tracked {
@@ -250,9 +265,14 @@ interface Tracked {
 /**
  * Watches one run's events and folds them into a profile when the run ends.
  * Words are judged once, when they leave play: a miss, a close call or killing
- * the squad sends a word to level 0; a release (Backspace) or slow typing
- * holds it at level 1 at best; a clean, normal-speed kill moves it up a level,
- * and past masterLevel it leaves the list. Bullets (single letters) are ignored.
+ * the squad sends a word to level 0; a release (Backspace) or slow typing puts
+ * a word already on the list at level 1 (slowness alone doesn't list a word:
+ * it counts in the pair timings); a clean, normal-speed kill moves it up a level, and past
+ * masterLevel it leaves the list. Bullets (single letters) are ignored.
+ *
+ * Putting a word on the list, or moving one down, waits for the end of its wave
+ * and is dropped if the player used an airstrike in that wave: those misses are
+ * about being overrun more than about the words. Moving a word up never waits.
  */
 export class ProfileLearner {
   /** keystrokes this run that taught the profile something */
@@ -262,6 +282,10 @@ export class ProfileLearner {
   /** words that left the trouble list this run */
   readonly mastered: string[] = [];
   private tracked = new Map<number, Tracked>();
+  /** list changes waiting for the end of their wave */
+  private pending = new Map<number, [string, number][]>();
+  /** waves with an airstrike: their pending changes are dropped */
+  private strikeWaves = new Set<number>();
   private prev: { id: number | null; correct: boolean } | null = null;
   private finished = false;
   /** the word list changed this run */
@@ -298,16 +322,25 @@ export class ProfileLearner {
           const tr = this.tracked.get(e.id);
           if (!tr) break;
           this.tracked.delete(e.id);
-          this.judge(tr, e.cause === "typed");
+          this.judge(tr, e.wave, e.cause === "typed");
           break;
         }
+        // emp_fire when the strike starts, airstrike when it ends (run logs keep only the latter)
+        case "emp_fire":
+        case "airstrike":
+          this.strikeWaves.add(e.wave);
+          break;
+        case "wave_end":
+          this.settle(e.wave);
+          break;
         case "death":
           for (const tr of this.tracked.values()) {
             if (tr.word === e.killerWord && tr.kind === e.killerKind) {
-              this.setLevel(tr.word, 0);
+              this.setLevel(tr.word, 0, e.wave);
               break;
             }
           }
+          this.settle(e.wave);
           break;
       }
     }
@@ -349,18 +382,41 @@ export class ProfileLearner {
     return false;
   }
 
-  private judge(tr: Tracked, typed: boolean): void {
-    if (tr.slips > 0 || tr.closeCall) return this.setLevel(tr.word, 0);
+  private judge(tr: Tracked, wave: number, typed: boolean): void {
+    if (tr.slips > 0 || tr.closeCall) return this.setLevel(tr.word, 0, wave);
     const avg = averages(this.profile).ms;
     const slow = tr.msN >= 2 && tr.ms / tr.msN > this.t.slowWordRatio * avg;
-    if (tr.released || slow) return this.setLevel(tr.word, 1);
+    if (tr.released || slow) {
+      // only words already on the list: slowness alone already counts in the pair timings
+      const have = this.profile.words[tr.word];
+      if (!have) return;
+      // up from level 0 counts as progress and happens now; down to 1 waits for the wave
+      if (have[0] === 0) return this.apply(tr.word, 1);
+      return this.setLevel(tr.word, 1, wave);
+    }
     if (typed) this.promote(tr.word);
   }
 
-  /** Put a word on the list at `level`, or lower it to that level if it's already higher. */
-  private setLevel(word: string, level: number): void {
-    const have = this.profile.words[word];
-    this.profile.words[word] = [have ? Math.min(have[0], level) : level, this.profile.runs];
+  /** Put a word on the list at `level`, or lower it to that level, once `wave` ends without an airstrike. */
+  private setLevel(word: string, level: number, wave: number): void {
+    const list = this.pending.get(wave) ?? [];
+    list.push([word, level]);
+    this.pending.set(wave, list);
+  }
+
+  /** Apply (or, after an airstrike, drop) a wave's waiting list changes. */
+  private settle(wave: number): void {
+    const list = this.pending.get(wave);
+    this.pending.delete(wave);
+    if (!list || this.strikeWaves.has(wave)) return;
+    for (const [word, level] of list) {
+      const have = this.profile.words[word];
+      this.apply(word, have ? Math.min(have[0], level) : level);
+    }
+  }
+
+  private apply(word: string, level: number): void {
+    this.profile.words[word] = [level, this.profile.runs];
     this.changed = true;
   }
 
@@ -375,13 +431,14 @@ export class ProfileLearner {
   }
 
   /**
-   * End of the run: older pair data fades by how many keys this run added (half
-   * of it every halfLifeKeys), the word list is trimmed to wordCap (highest
-   * levels, then least recently changed, go first), and the run is counted.
-   * Returns false, changing nothing more, for a run that taught nothing.
+   * End of the run: a wave cut short (quitting) settles its changes, older pair
+   * data fades by how many keys this run added (half of it every halfLifeKeys),
+   * the word list is trimmed to wordCap, and the run is counted. Returns false,
+   * changing nothing more, for a run that taught nothing.
    */
   finish(): boolean {
     if (this.finished) return false;
+    for (const wave of [...this.pending.keys()]) this.settle(wave);
     this.finished = true;
     if (this.keys === 0 && !this.changed) return false;
     const p = this.profile;
@@ -394,11 +451,7 @@ export class ProfileLearner {
       }
       p.pairs[k] = [round3(n), round3(s[1] * fade), Math.round(s[2] * fade), round3(s[3] * fade)];
     }
-    const words = Object.entries(p.words);
-    if (words.length > this.t.wordCap) {
-      words.sort((a, b) => b[1][0] - a[1][0] || a[1][1] - b[1][1]);
-      for (const [w] of words.slice(0, words.length - this.t.wordCap)) delete p.words[w];
-    }
+    trimWords(p, this.t);
     p.runs++;
     return true;
   }
